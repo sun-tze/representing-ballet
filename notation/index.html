@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dance notation systems 101</title>
+<!--FONTS--><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"><!--/FONTS-->
+<style>
+:root{
+  /* layout: index of systems on the home view; each system is one view with score left, reading steps right, then history / purpose / rules */
+  --ink:#000; --paper:#fff; --soft:#f3f2f0; --mute:#5c5a57; --rule:#000;
+  --note:#c8102e; /* teaching marks only: callouts, guides, labels that are not part of the notation */
+  --serif:"EB Garamond",Georgia,"Times New Roman",serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{background:var(--paper)}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--serif);font-size:20px;line-height:1.45}
+a{color:inherit;text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:2px solid var(--note);outline-offset:2px}
+h1,h2,h3,p,ol,ul,figure{margin:0}
+.k{font-family:var(--mono);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase}
+.top{position:sticky;top:0;z-index:3;background:var(--paper);border-bottom:1px solid var(--rule);display:flex;align-items:stretch;font-family:var(--mono);font-size:12.5px;overflow-x:auto}
+.top a{flex:none;padding:12px 14px;border-right:1px solid var(--rule);text-decoration:none;white-space:nowrap}
+.top a[aria-current="page"]{background:var(--ink);color:var(--paper)}
+.top a.todo{color:var(--mute)}
+.top a.home{font-family:var(--serif);font-style:italic;font-size:19px;padding:7px 16px}
+main{max-width:1280px;margin:0 auto;padding:36px 32px 72px}
+.view[hidden]{display:none}
+h1{font-weight:500;font-size:60px;line-height:1.04;margin-top:12px;text-wrap:balance}
+h1 i{font-weight:400}
+.lead{font-size:25px;line-height:1.35;max-width:36em;margin-top:18px}
+h2{font-weight:500;font-size:32px;line-height:1.15;text-wrap:balance}
+h3{font-family:var(--mono);font-weight:500;font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:10px}
+/* home */
+.sentence{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);border:1px solid var(--rule);margin-top:36px}
+.sentence>div{padding:24px 28px}
+.sentence .say{background:var(--ink);color:var(--paper);display:flex;flex-direction:column;gap:14px}
+.sentence .say b{font-weight:400;font-style:italic;font-size:46px;line-height:1.05}
+.poses{width:100%;border-collapse:collapse;font-size:18px}
+.poses td{border-top:1px solid var(--rule);padding:6px 10px 6px 0;vertical-align:baseline}
+.poses tr:first-child td{border-top:0}
+.poses td:first-child{font-family:var(--mono);font-size:13px;width:3.2em}
+.poses td:last-child{font-family:var(--mono);font-size:13px;text-align:right;white-space:nowrap;padding-right:0}
+.idx{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--rule);border-left:1px solid var(--rule);margin-top:14px}
+.idx a{display:flex;flex-direction:column;gap:6px;padding:16px 18px 18px;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);text-decoration:none;min-height:150px}
+.idx a:hover{background:var(--ink);color:var(--paper)}
+.idx a b{font-weight:500;font-size:26px;line-height:1.1;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.idx a span{font-size:17px;line-height:1.3}
+.idx a em{font-family:var(--mono);font-style:normal;font-size:12px;margin-top:auto}
+.idx a.todo{color:var(--mute)}
+.sec{margin-top:52px}
+.cmp{width:100%;border-collapse:collapse;margin-top:14px;font-size:18px}
+.cmp th{font-family:var(--mono);font-weight:500;font-size:12px;letter-spacing:.1em;text-transform:uppercase;text-align:left;padding:8px 14px 8px 0;border-bottom:2px solid var(--rule)}
+.cmp td{padding:9px 14px 9px 0;border-bottom:1px solid var(--rule);vertical-align:baseline}
+.cmp td:first-child{font-weight:500;white-space:nowrap}
+.scroll{overflow-x:auto}
+.honest{border-left:3px solid var(--note);padding:4px 0 4px 18px;max-width:40em;margin-top:14px}
+/* system view */
+.crumb{display:flex;justify-content:space-between;gap:16px;font-family:var(--mono);font-size:12.5px}
+.essence{font-style:italic;font-size:27px;line-height:1.3;max-width:32em;margin-top:14px}
+.read{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:0;border:1px solid var(--rule);margin-top:30px}
+.read figure{padding:18px 18px 14px;border-right:1px solid var(--rule);display:flex;flex-direction:column;gap:10px}
+.read figure svg{width:100%;height:auto;display:block;max-height:640px}
+.read figcaption{font-family:var(--mono);font-size:12px;line-height:1.45;color:var(--note);border-top:1px solid var(--note);padding-top:8px;margin-top:auto}
+.read .steps{padding:22px 26px}
+.steps ol{list-style:none;padding:0;display:flex;flex-direction:column;gap:11px;margin-top:6px}
+.steps li{display:grid;grid-template-columns:30px 1fr;gap:10px;font-size:19px;line-height:1.35}
+.steps li>i{font-style:normal;font-family:var(--mono);font-size:13px;width:24px;height:24px;border:1.5px solid var(--note);color:var(--note);border-radius:50%;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.read.wide{grid-template-columns:minmax(0,1fr)}
+.read.wide figure{border-right:0;border-bottom:1px solid var(--rule)}
+.read.wide .steps ol{display:block;columns:2;column-gap:36px}
+.read.wide .steps li{break-inside:avoid;margin-bottom:11px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:2px solid var(--rule);margin-top:40px}
+.three>section{padding:20px 26px 0 0}
+.three>section+section{padding-left:26px;border-left:1px solid var(--rule)}
+.three p+p{margin-top:10px}
+.three ol,.three ul{padding-left:1.1em;display:flex;flex-direction:column;gap:7px}
+.foot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;margin-top:36px;border-top:1px solid var(--rule);padding-top:18px;font-size:17px}
+.foot ul{padding-left:1.1em}
+.src a{word-break:break-word}
+.pn{display:flex;justify-content:space-between;margin-top:36px;font-family:var(--mono);font-size:13px}
+/* svg vocabulary */
+svg text{font-family:var(--mono);font-size:11px;fill:var(--ink)}
+svg .l{stroke:var(--ink);stroke-width:1.6;fill:none}
+svg .t{stroke:var(--ink);stroke-width:1;fill:none}
+svg .h{stroke:var(--ink);stroke-width:3;fill:none;stroke-linecap:round}
+svg .f{fill:var(--ink);stroke:var(--ink);stroke-width:1}
+svg .o{fill:var(--paper);stroke:var(--ink);stroke-width:1.6}
+svg .n{stroke:var(--note);stroke-width:1;fill:none}
+svg .nd{stroke:var(--note);stroke-width:1;fill:none;stroke-dasharray:3 3}
+svg text.nt{fill:var(--note)}
+svg .c circle{fill:var(--paper);stroke:var(--note);stroke-width:1.5}
+svg .c text{fill:var(--note);font-size:12px;text-anchor:middle}
+svg text.s{font-family:var(--serif);font-size:17px;font-style:italic}
+@media (max-width:900px){
+  body{font-size:18px} main{padding:24px 16px 56px} h1{font-size:40px} .lead{font-size:21px}
+  .sentence,.read,.three,.foot{grid-template-columns:minmax(0,1fr)}
+  .read figure{border-right:0;border-bottom:1px solid var(--rule)}
+  .read.wide .steps ol{columns:1}
+  .three>section+section{padding-left:0;border-left:0;border-top:1px solid var(--rule);margin-top:20px}
+  .idx{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:480px){.idx{grid-template-columns:minmax(0,1fr)} .idx a{min-height:0}}
+</style></head><body>
+<nav class="top" id="nav" aria-label="Notation systems"></nav>
+<main>
+
+<!-- ============ HOME ============ -->
+<section class="view" id="v-home">
+  <div class="k">Representing Ballet · notation systems 101</div>
+  <h1>One sentence, eight ways to write it</h1>
+  <p class="lead">On the movement block slide, the fourth writing of the block is <a href="#labanotation">Labanotation</a>. It is one system among many. Each one below writes the same ballet sentence, and each link opens a beginner’s guide: where the system came from, what it is for, and how to read it.</p>
+
+  <div class="sentence">
+    <div class="say"><span class="k">The sentence</span><b>glissade derrière, à droite</b><span class="k">Petit allegro · one count, “&amp; 1” · arms bras bas</span>
+      <p style="font-size:18px;margin-top:auto">A gliding step to the dancer’s right. The right foot leads and stays in front. The left foot closes behind.</p></div>
+    <div><h3>What the body does, pose by pose</h3>
+      <table class="poses">
+        <tr><td>P1</td><td>Fifth position, right foot in front</td><td>start</td></tr>
+        <tr><td>P2</td><td>Demi-plié: both knees bend</td><td>prep</td></tr>
+        <tr><td>P3</td><td>Right foot slides out to the side (dégagé à la seconde)</td><td>&amp;</td></tr>
+        <tr><td>P4</td><td>A small spring: both legs stretched in the air</td><td>&amp;</td></tr>
+        <tr><td>P5</td><td>Land on the right leg, knee bent (fondu); left leg still out to the side</td><td>1</td></tr>
+        <tr><td>P6</td><td>Left foot slides in and closes behind, demi-plié</td><td>1</td></tr>
+        <tr><td>P7</td><td>Fifth position, right foot in front</td><td>finish</td></tr>
+      </table></div>
+  </div>
+
+  <div class="sec"><h3>Pick a system</h3>
+    <div class="idx" id="idx"></div></div>
+
+  <div class="sec"><h3>Side by side</h3>
+    <div class="scroll"><table class="cmp">
+      <tr><th>System</th><th>First published</th><th>Looks like</th><th>Read</th><th>Best at</th></tr>
+      <tr><td>Ballet terminology</td><td>from 1661, France</td><td>French words</td><td>heard, in order</td><td>Naming known steps quickly in class</td></tr>
+      <tr><td>Beauchamp-Feuillet</td><td>1700, Paris</td><td>A floor track with step signs</td><td>along the path</td><td>Footwork and floor pattern of baroque dance</td></tr>
+      <tr><td>Stepanov</td><td>1892, Paris / St Petersburg</td><td>Music notes on a body staff</td><td>left to right</td><td>Joint-by-joint record tied to the music</td></tr>
+      <tr><td>Labanotation</td><td>1928, Germany</td><td>Blocks on a vertical staff</td><td>bottom to top</td><td>Any movement, with exact timing</td></tr>
+      <tr><td>Benesh</td><td>1955, London</td><td>Marks on a five-line stave</td><td>left to right</td><td>Ballet repertoire, alongside the music</td></tr>
+      <tr><td>Eshkol-Wachman</td><td>1958, Israel</td><td>Numbers in a grid</td><td>left to right</td><td>Geometry of each limb, style-free</td></tr>
+      <tr><td>Motif and LMA</td><td>1960s, England / USA</td><td>A few Laban signs in a column</td><td>bottom to top</td><td>The main idea and quality of a movement</td></tr>
+      <tr><td>Sutton DanceWriting</td><td>1973, Denmark / USA</td><td>Stick figures on a staff</td><td>left to right</td><td>Fast, picture-like notes anyone can follow</td></tr>
+    </table></div></div>
+
+  <div class="sec"><h3>About the drawings</h3>
+    <p class="honest">Every score on these pages was drawn for this guide to show how the system works. They are illustrative approximations and have not been checked by a certified notator. Red marks are teaching notes and are not part of the notation.</p></div>
+</section>
+
+<!-- ============ LABANOTATION ============ -->
+<article class="view" id="v-labanotation" data-name="Labanotation" data-year="1928" data-line="Blocks on a vertical staff, read from the bottom up.">
+  <div class="crumb"><a href="#home">← All systems</a><span>Germany, 1928 · Rudolf Laban</span></div>
+  <h1>Labanotation</h1>
+  <p class="essence">A vertical staff is the body. Time runs up the page. The shape of a block gives its direction, the shading its level, the length its duration.</p>
+
+  <div class="read">
+    <figure>
+      <svg viewBox="0 168 460 410" role="img" aria-label="Labanotation sketch of a glissade to the right: a vertical three-line staff with support and leg gesture columns, read upward from the starting position.">
+        <!-- column labels -->
+        <text class="nt" x="146" y="208" text-anchor="middle">L leg</text>
+        <text class="nt" x="182" y="208" text-anchor="middle">L</text>
+        <text class="nt" x="218" y="208" text-anchor="middle">R</text>
+        <text class="nt" x="254" y="208" text-anchor="middle">R leg</text>
+        <text class="nt" x="200" y="186" text-anchor="middle">supports</text>
+        <path class="n" d="M168 191h64M168 191v5M232 191v5"/>
+        <!-- time arrow -->
+        <path class="n" d="M40 540V260M35 270l5-10 5 10"/><text class="nt" x="28" y="250">time</text>
+        <!-- staff -->
+        <path class="l" d="M128 216V568M200 216V568M272 216V568"/>
+        <path class="nd" d="M164 216V568M236 216V568"/>
+        <!-- start position -->
+        <rect class="o" x="167" y="522" width="30" height="32"/><circle class="f" cx="182" cy="538" r="2.2"/>
+        <rect class="o" x="203" y="522" width="30" height="32"/><circle class="f" cx="218" cy="538" r="2.2"/>
+        <path class="l" d="M254 544V528"/><circle class="f" cx="254" cy="544" r="3.4"/>
+        <path class="l" d="M128 510H272M128 514H272"/>
+        <!-- prep: demi-plie; left support holds through the slide -->
+        <rect class="f" x="167" y="418" width="30" height="88"/>
+        <rect class="f" x="203" y="464" width="30" height="42"/>
+        <!-- & : right leg gesture side low -->
+        <path class="f" d="M239 418V460L269 439Z"/>
+        <!-- air: empty support columns -->
+        <!-- bar line: count 1 -->
+        <path class="l" d="M128 370H272"/>
+        <!-- 1 : land right, side low; left leg gesture side low -->
+        <path class="f" d="M203 326V368L233 347Z"/>
+        <path class="f" d="M161 340V368L131 354Z"/>
+        <!-- close: both place low, left behind -->
+        <rect class="f" x="167" y="282" width="30" height="42"/>
+        <rect class="f" x="203" y="282" width="30" height="42"/>
+        <path class="l" d="M146 296V312"/><circle class="f" cx="146" cy="296" r="3.4"/>
+        <!-- finish: place middle -->
+        <rect class="o" x="167" y="238" width="30" height="42"/><circle class="f" cx="182" cy="259" r="2.2"/>
+        <rect class="o" x="203" y="238" width="30" height="42"/><circle class="f" cx="218" cy="259" r="2.2"/>
+        <path class="l" d="M128 230H272M128 234H272"/>
+        <!-- counts -->
+        <text x="118" y="543" text-anchor="end">start</text>
+        <text x="118" y="504" text-anchor="end">prep</text>
+        <text x="118" y="460" text-anchor="end">&amp;</text>
+        <text x="118" y="366" text-anchor="end">1</text>
+        <!-- callouts -->
+        <g class="c">
+          <path class="n" d="M262 538H318"/><circle cx="330" cy="538" r="11"/><text x="330" y="542">1</text>
+          <path class="n" d="M236 486H318"/><circle cx="330" cy="486" r="11"/><text x="330" y="490">2</text>
+          <path class="n" d="M272 439H318"/><circle cx="330" cy="439" r="11"/><text x="330" y="443">3</text>
+          <path class="n" d="M168 374V414M232 374V414M168 394H318" /><circle cx="330" cy="394" r="11"/><text x="330" y="398">4</text>
+          <path class="n" d="M236 347H318"/><circle cx="330" cy="347" r="11"/><text x="330" y="351">5</text>
+          <path class="n" d="M138 303H82"/><circle cx="70" cy="303" r="11"/><text x="70" y="307">6</text>
+          <path class="n" d="M236 259H318"/><circle cx="330" cy="259" r="11"/><text x="330" y="263">7</text>
+        </g>
+        <!-- key -->
+        <g transform="translate(370,196)">
+          <text class="nt" x="0" y="0">LEVEL KEY</text>
+          <rect class="o" x="0" y="10" width="16" height="22"/><path class="t" d="M0 20l10-10M0 30l16-16M6 32l10-10"/><text x="24" y="25">high</text>
+          <rect class="o" x="0" y="40" width="16" height="22"/><circle class="f" cx="8" cy="51" r="2"/><text x="24" y="55">middle</text>
+          <rect class="f" x="0" y="70" width="16" height="22"/><text x="24" y="85">low</text>
+        </g>
+      </svg>
+      <figcaption>Illustrative approximation drawn for this guide. Not a verified score. Arms (bras bas, held) are left out.</figcaption>
+    </figure>
+    <div class="steps"><h3>Read this score, from the bottom up</h3>
+      <ol>
+        <li><i>1</i><span><b>Starting position</b>, below the double line. Two “place” rectangles in the support columns: weight on both feet, directly under the body. The dot means middle level, so the legs are straight. The small pin beside the right foot says it is in front: fifth position.</span></li>
+        <li><i>2</i><span><b>Black means low.</b> Both supports turn black: the knees bend, a demi-plié. The left block keeps going because the left leg stays bent while the right leg moves.</span></li>
+        <li><i>3</i><span><b>One column out is the leg gesture column.</b> A triangle pointing right, black: the right leg reaches to the side, low. It carries no weight. This is the dégagé.</span></li>
+        <li><i>4</i><span><b>Nothing in the support columns.</b> If no part of the body is written as supporting, the dancer is in the air. The gap is short, so the spring is small.</span></li>
+        <li><i>5</i><span><b>Count 1.</b> The same triangle now sits in the right support column: weight arrives on the right foot, to the right, low. The left leg is a gesture out to the left.</span></li>
+        <li><i>6</i><span><b>Close.</b> Both supports at place, low. The pin beside the left foot points back: it closes behind.</span></li>
+        <li><i>7</i><span><b>Finish.</b> Place, middle level: the knees straighten. The double line ends the score.</span></li>
+      </ol></div>
+  </div>
+
+  <div class="three">
+    <section><h3>Where it came from</h3>
+      <p>Rudolf Laban, a Hungarian-born dancer and theorist working in Germany, published the system in 1928 as <i>Schrifttanz</i>, “written dance”. He wanted dance to have a literature, the way music has scores.</p>
+      <p>Two branches grew from it. Albrecht Knust developed Kinetography Laban in Europe. In New York, Ann Hutchinson Guest and colleagues founded the Dance Notation Bureau in 1940 and named their branch Labanotation. The International Council of Kinetography Laban was formed in 1959 to keep the two aligned.</p></section>
+    <section><h3>What it is for</h3>
+      <ul>
+        <li>Recording choreography so that it can be restaged without the choreographer. The Dance Notation Bureau holds scores of works by Balanchine, Humphrey, Graham, Tudor and many others.</li>
+        <li>Any style and any body: modern dance, folk dance, ballet, sport, physical therapy.</li>
+        <li>Research. It describes movement in parts, like an alphabet, so it has been used in anthropology, robotics and computer animation.</li>
+      </ul></section>
+    <section><h3>How to read any Laban score</h3>
+      <ol>
+        <li>Start at the bottom. Up is later.</li>
+        <li>The centre line is the spine. Marks on the right are the right side of the body.</li>
+        <li>Find the column: supports next to the centre, then leg gestures, then torso, arms and head further out.</li>
+        <li>Read the shape for direction. Rectangle is place. A chip off the top is forward, off the bottom is back. A triangle points sideways.</li>
+        <li>Read the shading for level: stripes high, dot middle, black low.</li>
+        <li>Read the length for time. A longer block takes longer.</li>
+      </ol></section>
+  </div>
+  <div class="foot">
+    <div><h3>What this sketch leaves out</h3><p>A full score would add arm and head columns, exact pin and hold signs, and floor plans. It would also show how far the step travels. The level of detail is the system’s strength and its cost: a trained notator can need hours for a minute of dance.</p></div>
+    <div class="src"><h3>Sources</h3><ul>
+      <li><a href="https://en.wikipedia.org/wiki/Labanotation">Labanotation, Wikipedia</a></li>
+      <li><a href="https://www.britannica.com/art/dance-notation/Twentieth-century-developments">Dance notation: twentieth-century developments, Britannica</a></li>
+      <li><a href="https://dance.osu.edu/research/dnb/resources">Dance Notation Bureau resources, Ohio State</a></li></ul></div>
+  </div>
+</article>
+
+<!-- ============ BENESH ============ -->
+<article class="view" id="v-benesh">
+  <div class="crumb"><a href="#home">← All systems</a><span>London, 1955 · Rudolf and Joan Benesh</span></div>
+  <h1>Benesh Movement Notation</h1>
+  <p class="essence">A five-line music stave becomes a body seen from behind. Small marks show where the hands and feet are. Read it left to right, in time with the music.</p>
+
+  <div class="read wide">
+    <figure>
+      <svg viewBox="0 0 650 372" role="img" aria-label="Benesh sketch of a glissade to the right: seven frames on a five-line stave, with marks for the feet on and around the floor line.">
+        <!-- stave -->
+        <path class="t" d="M100 70H612M100 110H612M100 150H612M100 190H612M100 230H612"/>
+        <path class="l" d="M100 70V230M385 70V230M606 70V230M612 70V230"/>
+        <text class="nt" x="92" y="74" text-anchor="end">top of head</text>
+        <text class="nt" x="92" y="114" text-anchor="end">shoulders</text>
+        <text class="nt" x="92" y="154" text-anchor="end">waist</text>
+        <text class="nt" x="92" y="194" text-anchor="end">knees</text>
+        <text class="nt" x="92" y="234" text-anchor="end">floor</text>
+        <!-- rhythm above -->
+        <text x="322" y="58" text-anchor="middle">&amp;</text><text x="420" y="58" text-anchor="middle">1</text>
+        <!-- F1 fifth, R front; hands bras bas -->
+        <path class="h" d="M144 231V241"/><circle class="f" cx="135" cy="236" r="2.6"/>
+        <path class="h" d="M133 160V170M147 160V170"/>
+        <!-- F2 demi-plie -->
+        <path class="h" d="M214 231V241"/><circle class="f" cx="205" cy="236" r="2.6"/>
+        <path class="l" d="M186 205h12M192 199v12M222 205h12M228 199v12"/>
+        <!-- F3 degage right -->
+        <path class="h" d="M272 236H284"/><path class="l" d="M256 205h12M262 199v12"/>
+        <path class="h" d="M308 224H320"/>
+        <path class="t" d="M216 243Q266 256 312 228"/>
+        <!-- F4 air -->
+        <path class="h" d="M332 214H344M356 214H368"/>
+        <path class="l" d="M328 248Q350 266 372 248"/>
+        <!-- F5 land right fondu -->
+        <path class="h" d="M414 236H426"/><path class="l" d="M430 205h12M436 199v12"/>
+        <path class="h" d="M388 224H400"/>
+        <!-- F6 close behind, plie -->
+        <path class="h" d="M494 231V241"/><circle class="f" cx="485" cy="236" r="2.6"/>
+        <path class="l" d="M466 205h12M472 199v12M502 205h12M508 199v12"/>
+        <path class="t" d="M396 228Q446 256 482 239"/>
+        <!-- F7 finish -->
+        <path class="h" d="M564 231V241"/><circle class="f" cx="555" cy="236" r="2.6"/>
+        <!-- below stave: travel stand-in -->
+        <path class="n" d="M250 292H440M430 287l10 5-10 5"/><text class="nt" x="345" y="310" text-anchor="middle">travels to the dancer’s right (facing and travel signs go below the stave)</text>
+        <!-- callouts -->
+        <g class="c">
+          <path class="n" d="M140 41V156"/><circle cx="140" cy="30" r="11"/><text x="140" y="34">1</text>
+          <path class="n" d="M210 41V196"/><circle cx="210" cy="30" r="11"/><text x="210" y="34">2</text>
+          <path class="n" d="M292 41V200L308 218"/><circle cx="292" cy="30" r="11"/><text x="292" y="34">3</text>
+          <path class="n" d="M350 41V208"/><circle cx="350" cy="30" r="11"/><text x="350" y="34">4</text>
+          <path class="n" d="M450 41V190L438 200"/><circle cx="450" cy="30" r="11"/><text x="450" y="34">5</text>
+          <path class="n" d="M490 41V196"/><circle cx="490" cy="30" r="11"/><text x="490" y="34">6</text>
+          <path class="n" d="M560 41V226"/><circle cx="560" cy="30" r="11"/><text x="560" y="34">7</text>
+        </g>
+        <!-- key -->
+        <g transform="translate(100,350)">
+          <text class="nt" x="0" y="4">SIGNS</text>
+          <path class="h" d="M62 -5V5"/><text x="72" y="4">in front</text>
+          <path class="h" d="M150 0H162"/><text x="170" y="4">level with the body</text>
+          <circle class="f" cx="326" cy="0" r="2.6"/><text x="336" y="4">behind</text>
+          <path class="l" d="M400 0h12M406 -6v12"/><text x="420" y="4">bent knee or elbow</text>
+        </g>
+      </svg>
+      <figcaption>Illustrative approximation drawn for this guide. Not a verified score. Counts stand in for Benesh rhythm signs, and the red arrow for its travel signs.</figcaption>
+    </figure>
+    <div class="steps"><h3>Read this score, left to right</h3>
+      <ol>
+        <li><i>1</i><span><b>Starting position.</b> You are behind the dancer. On the floor line, a short upright stroke is a foot in front of the body and a dot is a foot behind: fifth position, right foot front. The two strokes under the waist line are the hands, low and in front: bras bas.</span></li>
+        <li><i>2</i><span><b>Crosses are bent joints.</b> Two crosses appear below the knee line, out to the sides: the knees bend and open. Demi-plié. The hands are not written again because they have not moved.</span></li>
+        <li><i>3</i><span><b>A flat dash is level with the body.</b> The right foot is now a dash out to the right, just off the floor. The thin line shows the path it slid along. The left knee keeps its cross.</span></li>
+        <li><i>4</i><span><b>Both feet above the floor line</b>, no crosses: legs straight, in the air. The curved line under the stave marks the jump.</span></li>
+        <li><i>5</i><span><b>After the bar line, count 1.</b> The right foot is back on the floor with a bent knee. The left foot is a dash out to the left, off the floor.</span></li>
+        <li><i>6</i><span><b>Close.</b> The thin line carries the left foot in, and it becomes a dot: behind. Both knees bent.</span></li>
+        <li><i>7</i><span><b>Finish.</b> Same feet, no crosses: fifth position, legs straight.</span></li>
+      </ol></div>
+  </div>
+
+  <div class="three">
+    <section><h3>Where it came from</h3>
+      <p>Joan Benesh danced with the Sadler’s Wells Ballet. Her husband Rudolf was an accountant, painter and musician. They worked the system out in the late 1940s and presented it in public in 1955. The Royal Ballet adopted it soon after.</p>
+      <p>The Benesh Institute opened in London in 1962 to train notators, who are called choreologists. Since 1997 it has been part of the Royal Academy of Dance.</p></section>
+    <section><h3>What it is for</h3>
+      <ul>
+        <li>Company repertoire. Ballet companies employ choreologists who notate new works in rehearsal and restage old ones from the score.</li>
+        <li>Teaching. The Royal Academy of Dance uses it for its ballet syllabus.</li>
+        <li>Clinics. Physiotherapists have used it to record posture and gait, for example in children with cerebral palsy.</li>
+      </ul></section>
+    <section><h3>How to read any Benesh score</h3>
+      <ol>
+        <li>Read left to right. The stave usually sits under the music, bar for bar.</li>
+        <li>The five lines are heights on the body: top of head, shoulders, waist, knees, floor.</li>
+        <li>Stand behind the dancer. Their right is your right.</li>
+        <li>Find hands and feet: dash is level with the body, upright stroke is in front, dot is behind.</li>
+        <li>Crosses mark bent elbows and knees. Thin lines join one position to the next and show the path.</li>
+        <li>Look above the stave for rhythm and below it for facing and travel.</li>
+      </ol></section>
+  </div>
+  <div class="foot">
+    <div><h3>What this sketch leaves out</h3><p>Real Benesh rhythm signs, direction signs, head and torso marks, and the exact rules for how a foot touches the floor. A Benesh frame only records what changed, which makes scores compact and fast to read for ballet. It also means the reader must know ballet’s defaults.</p></div>
+    <div class="src"><h3>Sources</h3><ul>
+      <li><a href="https://en.wikipedia.org/wiki/Benesh_Movement_Notation">Benesh Movement Notation, Wikipedia</a></li>
+      <li><a href="https://www.britannica.com/art/dance-notation/Twentieth-century-developments">Dance notation: twentieth-century developments, Britannica</a></li>
+      <li><a href="https://www.royalacademyofdance.org/wp-content/uploads/2024/12/Benesh_UK_BMNforClinicians_Oct2024.pdf">Benesh for clinicians, Royal Academy of Dance</a></li></ul></div>
+  </div>
+</article>
+
+<!-- ============ FEUILLET ============ -->
+<article class="view" id="v-feuillet">
+  <div class="crumb"><a href="#home">← All systems</a><span>Paris, 1700 · Pierre Beauchamp, Raoul-Auger Feuillet</span></div>
+  <h1>Beauchamp-Feuillet notation</h1>
+  <p class="essence">A map of the floor seen from above. A line shows where the dancer travels. Along it, each step is drawn with small strokes that say bend, rise, spring or slide.</p>
+
+  <div class="read">
+    <figure>
+      <svg viewBox="0 0 460 400" role="img" aria-label="Feuillet-style sketch of a sliding step to the right: a music staff at the top, and below it a floor track with one step line for each foot.">
+        <!-- music -->
+        <path class="t" d="M70 40H390M70 48H390M70 56H390M70 64H390M70 72H390M70 40V72M390 40V72M236 40V72"/>
+        <ellipse class="f" cx="200" cy="60" rx="5.5" ry="4" transform="rotate(-20 200 60)"/><path class="l" d="M205 59V32q8 4 8 12"/>
+        <ellipse class="f" cx="262" cy="52" rx="5.5" ry="4" transform="rotate(-20 262 52)"/><path class="l" d="M267 51V26"/>
+        <text x="200" y="92" text-anchor="middle">&amp;</text><text x="262" y="92" text-anchor="middle">1</text>
+        <!-- room -->
+        <text class="nt" x="230" y="128" text-anchor="middle">top of the room · the dancer faces this way ↑</text>
+        <!-- start feet: fifth, right in front -->
+        <circle class="o" cx="96" cy="232" r="3.5"/><path class="l" d="M99.500 232H118"/>
+        <circle class="o" cx="118" cy="246" r="3.5"/><path class="l" d="M114.500 246H96"/>
+        <!-- tract -->
+        <path class="l" d="M140 226V252M140 239H372" stroke-dasharray="none"/>
+        <!-- right foot step (drawn on the front side) -->
+        <circle class="f" cx="152" cy="214" r="3"/>
+        <path class="l" d="M152 214H262l8-9"/>
+        <path class="l" d="M170 220l8-12"/>
+        <path class="l" d="M192 207v14M199 207v14"/>
+        <!-- bar stroke across tract -->
+        <path class="l" d="M246 230V248"/>
+        <!-- left foot step (behind) -->
+        <circle class="f" cx="152" cy="264" r="3"/>
+        <path class="l" d="M152 264H250l-8 9"/>
+        <path class="l" d="M250 257V271"/>
+        <path class="l" d="M222 270l8-12"/>
+        <!-- end feet -->
+        <circle class="o" cx="296" cy="290" r="3.5"/><path class="l" d="M299.500 290H318"/>
+        <circle class="o" cx="318" cy="304" r="3.500"/><path class="l" d="M314.500 304H296"/>
+        <text class="nt" x="307" y="326" text-anchor="middle">ends in fifth</text>
+        <!-- callouts -->
+        <g class="c">
+          <path class="n" d="M394 56H418"/><circle cx="430" cy="56" r="11"/><text x="430" y="60">1</text>
+          <path class="n" d="M107 256V292"/><circle cx="107" cy="304" r="11"/><text x="107" y="308">2</text>
+          <path class="n" d="M376 239H418"/><circle cx="430" cy="239" r="11"/><text x="430" y="243">3</text>
+          <path class="n" d="M186 202V176"/><circle cx="186" cy="164" r="11"/><text x="186" y="168">4</text>
+          <path class="n" d="M246 226V176"/><circle cx="246" cy="164" r="11"/><text x="246" y="168">5</text>
+          <path class="n" d="M200 268V332"/><circle cx="200" cy="344" r="11"/><text x="200" y="348">6</text>
+        </g>
+        <!-- key -->
+        <g transform="translate(40,376)">
+          <text class="nt" x="0" y="4">STROKES</text>
+          <path class="l" d="M70 -8H96M79 -2l8-12"/><text x="102" y="4">sink</text>
+          <path class="l" d="M150 -8H176M163 -15v14"/><text x="182" y="4">rise</text>
+          <path class="l" d="M228 -8H254M238 -15v14M245 -15v14"/><text x="260" y="4">spring</text>
+          <path class="l" d="M318 -8H344M344 -15v14"/><text x="350" y="4">slide</text>
+        </g>
+      </svg>
+      <figcaption>Illustrative approximation drawn for this guide. Not a verified score. The modern glissade is later than this system, so this is a transliteration into its signs.</figcaption>
+    </figure>
+    <div class="steps"><h3>Read this score, along the track</h3>
+      <ol>
+        <li><i>1</i><span><b>Music first.</b> The tune is printed across the top of the page. Here it is cut down to two notes: the upbeat “and”, then count 1 after the bar line.</span></li>
+        <li><i>2</i><span><b>Starting position.</b> You look down on the floor. Each foot is a small circle for the heel and a line for the foot. The right foot is in front of the left: fifth position.</span></li>
+        <li><i>3</i><span><b>The track.</b> The long line is the dancer’s path across the room. It runs to the right, so the dancer travels sideways to the right while facing the top of the page.</span></li>
+        <li><i>4</i><span><b>The right foot’s step.</b> The dot is where the foot starts. The line is its path, and the hook at the end is the foot arriving. A slanted stroke means sink, so the step begins from a plié. Two upright strokes mean spring.</span></li>
+        <li><i>5</i><span><b>Bar stroke.</b> A short stroke across the track matches the bar line in the music. The right foot lands on count 1.</span></li>
+        <li><i>6</i><span><b>The left foot’s step</b>, drawn on the back side of the track because it stays behind. The bar across its end means slide. The slanted stroke says it finishes in a plié, closed behind the right foot.</span></li>
+      </ol></div>
+  </div>
+
+  <div class="three">
+    <section><h3>Where it came from</h3>
+      <p>Louis XIV founded the Académie Royale de Danse in 1661 and later asked his dancing master, Pierre Beauchamp, for a way to write dances down. Beauchamp devised the system in the 1680s.</p>
+      <p>Raoul-Auger Feuillet published it in 1700 as <i>Chorégraphie, ou l’art de décrire la dance</i>. The word choreography first meant this: dance writing. John Weaver’s English translation, <i>Orchesography</i>, followed in 1706, and German, Italian, Spanish and Portuguese versions came later in the century.</p></section>
+    <section><h3>What it is for</h3>
+      <ul>
+        <li>Publishing. New ballroom and stage dances from Paris were printed as scores and sold across Europe, so a dancing master in London could teach this season’s dance.</li>
+        <li>It was in use, with changes, into the 1780s. More than 300 notated dances survive.</li>
+        <li>Today it is the main source for reconstructing baroque dance.</li>
+      </ul></section>
+    <section><h3>How to read any Feuillet score</h3>
+      <ol>
+        <li>Find the music at the top and the start of the track on the floor plan.</li>
+        <li>Follow the track. It is the floor pattern seen from above.</li>
+        <li>Step lines branch off the track: the right foot’s on one side, the left foot’s on the other.</li>
+        <li>On each step line, a dot is the start and a hook is the foot arriving.</li>
+        <li>Read the small strokes: slanted is sink, upright is rise, two is spring, a bar across the end is slide.</li>
+        <li>Short strokes across the track are bar lines. Match them to the music.</li>
+      </ol></section>
+  </div>
+  <div class="foot">
+    <div><h3>What this sketch leaves out</h3><p>Turn signs, beaten steps, and the few arm signs the system has. Feuillet notation records feet and floor pattern in detail and says little about the upper body, because readers of the time already knew the style. That is why it fits baroque dance well and later ballet poorly.</p></div>
+    <div class="src"><h3>Sources</h3><ul>
+      <li><a href="https://en.wikipedia.org/wiki/Beauchamp%E2%80%93Feuillet_notation">Beauchamp-Feuillet notation, Wikipedia</a></li>
+      <li><a href="https://www.loc.gov/collections/dance-instruction-manuals-from-1490-to-1920/articles-and-essays/western-social-dance-an-overview-of-the-collection/baroque-dance/">Baroque dance, Library of Congress</a></li>
+      <li><a href="https://publicdomainreview.org/collection/choregraphie-1701">Dances in Beauchamp-Feuillet notation, Public Domain Review</a></li></ul></div>
+  </div>
+</article>
+
+<!-- ============ STEPANOV ============ -->
+<article class="view" id="v-stepanov">
+  <div class="crumb"><a href="#home">← All systems</a><span>Paris and St Petersburg, 1892 · Vladimir Stepanov</span></div>
+  <h1>Stepanov notation</h1>
+  <p class="essence">Dance written with music notes. Each note is one position of one part of the body. Where it sits says where the limb is, and its value says how long.</p>
+
+  <div class="read wide">
+    <figure>
+      <svg viewBox="0 0 650 300" role="img" aria-label="Stepanov-style sketch: three stacked staves for torso, arms and legs, with music notes for the leg positions of a glissade.">
+        <!-- staves -->
+        <path class="t" d="M120 60H604M120 72H604"/>
+        <path class="t" d="M120 108H604M120 120H604M120 132H604"/>
+        <path class="t" d="M120 172H604M120 184H604M120 196H604M120 208H604"/>
+        <path class="l" d="M120 60V208M198 60V72M198 108V132M198 172V208M410 60V72M410 108V132M410 172V208M540 60V72M540 108V132M540 172V208M598 60V208M604 60V208"/>
+        <text class="nt" x="112" y="70" text-anchor="end">torso</text>
+        <text class="nt" x="112" y="124" text-anchor="end">arms</text>
+        <text class="nt" x="112" y="194" text-anchor="end">legs</text>
+        <text x="159" y="44" text-anchor="middle">start</text><text x="250" y="44" text-anchor="middle">prep</text><text x="320" y="44" text-anchor="middle">&amp;</text><text x="440" y="44" text-anchor="middle">1</text><text x="569" y="44" text-anchor="middle">finish</text>
+        <!-- arms: one held note -->
+        <ellipse class="o" cx="159" cy="126" rx="7" ry="5"/>
+        <path class="t" d="M170 134Q370 150 566 134"/>
+        <!-- start: half notes -->
+        <ellipse class="o" cx="152" cy="190" rx="6" ry="4.500" transform="rotate(-20 152 190)"/><path class="l" d="M157.500 189V160"/>
+        <ellipse class="o" cx="168" cy="202" rx="6" ry="4.500" transform="rotate(-20 168 202)"/><path class="l" d="M162.500 203V232"/>
+        <!-- prep: quarter notes -->
+        <ellipse class="f" cx="243" cy="190" rx="6" ry="4.500" transform="rotate(-20 243 190)"/><path class="l" d="M248.500 189V160"/>
+        <ellipse class="f" cx="259" cy="202" rx="6" ry="4.500" transform="rotate(-20 259 202)"/><path class="l" d="M253.500 203V232"/>
+        <text class="nt" x="251" y="250" text-anchor="middle">bend</text>
+        <!-- & : two eighths per leg, beamed -->
+        <ellipse class="f" cx="313" cy="178" rx="6" ry="4.500" transform="rotate(-20 313 178)"/><path class="l" d="M318.500 177V150"/>
+        <ellipse class="f" cx="363" cy="184" rx="6" ry="4.500" transform="rotate(-20 363 184)"/><path class="l" d="M368.500 183V153"/>
+        <path class="h" d="M318.500 150L368.500 153"/>
+        <ellipse class="f" cx="329" cy="202" rx="6" ry="4.500" transform="rotate(-20 329 202)"/><path class="l" d="M323.500 203V236"/>
+        <ellipse class="f" cx="379" cy="196" rx="6" ry="4.500" transform="rotate(-20 379 196)"/><path class="l" d="M373.500 197V233"/>
+        <path class="h" d="M323.500 236L373.500 233"/>
+        <text class="nt" x="321" y="262" text-anchor="middle">slide</text><text class="nt" x="371" y="262" text-anchor="middle">air</text>
+        <!-- 1 : two eighths per leg -->
+        <ellipse class="f" cx="433" cy="190" rx="6" ry="4.500" transform="rotate(-20 433 190)"/><path class="l" d="M438.500 189V156"/>
+        <ellipse class="f" cx="483" cy="190" rx="6" ry="4.500" transform="rotate(-20 483 190)"/><path class="l" d="M488.500 189V156"/>
+        <path class="h" d="M438.500 156H488.500"/>
+        <ellipse class="f" cx="449" cy="214" rx="6" ry="4.500" transform="rotate(-20 449 214)"/><path class="l" d="M443.500 215V240"/><path class="t" d="M440 214H458"/>
+        <ellipse class="f" cx="499" cy="202" rx="6" ry="4.500" transform="rotate(-20 499 202)"/><path class="l" d="M493.500 203V237"/>
+        <path class="h" d="M443.500 240L493.500 237"/>
+        <text class="nt" x="441" y="262" text-anchor="middle">land</text><text class="nt" x="494" y="262" text-anchor="middle">close</text>
+        <!-- finish -->
+        <ellipse class="o" cx="562" cy="190" rx="6" ry="4.500" transform="rotate(-20 562 190)"/><path class="l" d="M567.500 189V160"/>
+        <ellipse class="o" cx="578" cy="202" rx="6" ry="4.500" transform="rotate(-20 578 202)"/><path class="l" d="M572.500 203V232"/>
+        <!-- callouts -->
+        <g class="c">
+          <path class="n" d="M34 66V190M34 66H46M34 120H46M34 190H46"/><circle cx="34" cy="154" r="11"/><text x="34" y="158">1</text>
+          <path class="n" d="M152 280V200"/><circle cx="152" cy="284" r="11"/><text x="152" y="288">2</text>
+          <path class="n" d="M343 22V146"/><circle cx="343" cy="16" r="11"/><text x="343" y="20">3</text>
+          <path class="n" d="M278 160H252M278 232H258"/><path class="n" d="M278 160V232"/><circle cx="290" cy="196" r="11"/><text x="290" y="200">4</text>
+          <path class="n" d="M519 16H470L449 205"/><circle cx="530" cy="16" r="11"/><text x="530" y="20">5</text>
+          <path class="n" d="M624 126H575L560 138"/><circle cx="634" cy="126" r="11"/><text x="634" y="130">6</text>
+        </g>
+      </svg>
+      <figcaption>Loose sketch of the principle, drawn for this guide. Not a verified score: the exact line for each leg position, and Stepanov’s own signs for bending, are not reproduced. Red words stand in for them.</figcaption>
+    </figure>
+    <div class="steps"><h3>Read this score, left to right</h3>
+      <ol>
+        <li><i>1</i><span><b>Three staves, one body.</b> Two lines for head and torso, three for the arms, four for the legs. Stepanov treated the body the way a full score treats an orchestra.</span></li>
+        <li><i>2</i><span><b>A note is a position.</b> Each note is one limb in one place. How high it sits on the staff tells you the direction and height of that limb. The two open notes here are the two legs standing in fifth.</span></li>
+        <li><i>3</i><span><b>Note values are real music values.</b> The “and” is split into two quick notes for each leg: the slide out, then the moment in the air. You read the rhythm exactly as a musician would.</span></li>
+        <li><i>4</i><span><b>Two voices.</b> In this sketch, stems up are the right leg and stems down are the left. The right leg’s notes climb as it reaches to the side, then return.</span></li>
+        <li><i>5</i><span><b>Count 1.</b> The right leg takes the weight. The left leg’s note drops to a new place while it is out to the side, then comes back as it closes.</span></li>
+        <li><i>6</i><span><b>Held arms.</b> One long note with a tie: the arms take bras bas at the start and stay there.</span></li>
+      </ol></div>
+  </div>
+
+  <div class="three">
+    <section><h3>Where it came from</h3>
+      <p>Vladimir Stepanov (1866 to 1896) danced at the Mariinsky Theatre in St Petersburg and studied anatomy. He published <i>L’Alphabet des mouvements du corps humain</i> in Paris in 1892. It describes movement joint by joint: flexion, extension, rotation.</p>
+      <p>The Imperial Ballet School adopted the system and made him its teacher of notation. He died at 29. Alexander Gorsky refined the system after him.</p></section>
+    <section><h3>What it is for</h3>
+      <ul>
+        <li>It recorded the Mariinsky repertory around 1900, including Petipa’s ballets, under the régisseur Nikolai Sergeyev.</li>
+        <li>Sergeyev left Russia after the 1917 revolution with the notations and used them to stage those ballets in the West from 1921 to 1951. Much of what we call the classical repertory reached western companies this way.</li>
+        <li>The scores are now the Sergeyev Collection at Harvard. Choreographers such as Alexei Ratmansky have used them for reconstructions of <i>The Sleeping Beauty</i> and <i>Swan Lake</i>.</li>
+      </ul></section>
+    <section><h3>How to read any Stepanov score</h3>
+      <ol>
+        <li>Read left to right, with bar lines, like music.</li>
+        <li>Find the staff for the body part: torso on top, arms in the middle, legs below.</li>
+        <li>Each note is one elementary movement or position of one part.</li>
+        <li>Read its place on the staff for direction and height, and extra small signs on the note for bending and turning.</li>
+        <li>Read its shape for duration: a half note lasts two beats, a quarter one.</li>
+        <li>Expect floor plans and written remarks beside the staves. The Mariinsky notators relied on them.</li>
+      </ol></section>
+  </div>
+  <div class="foot">
+    <div><h3>What this sketch leaves out</h3><p>Stepanov’s exact pitch-to-position table and his signs for flexion and rotation. The system is hard to read fluently and the surviving scores are often incomplete, with arms and heads left blank. Vaslav Nijinsky learned it at school and built his own variant from it.</p></div>
+    <div class="src"><h3>Sources</h3><ul>
+      <li><a href="https://en.wikipedia.org/wiki/Vladimir_Stepanov_(dancer)">Vladimir Stepanov, Wikipedia</a></li>
+      <li><a href="https://takenote.library.harvard.edu/16-how-notate-dance">How to notate dance, Harvard Library</a></li>
+      <li><a href="https://www.britannica.com/art/dance-notation/Twentieth-century-developments">Dance notation, Britannica</a></li></ul></div>
+  </div>
+</article>
+
+<!-- ============ ESHKOL-WACHMAN ============ -->
+<article class="view" id="v-eshkol-wachman">
+  <div class="crumb"><a href="#home">← All systems</a><span>Israel, 1958 · Noa Eshkol, Avraham Wachman</span></div>
+  <h1>Eshkol-Wachman Movement Notation</h1>
+  <p class="essence">The body is a set of straight limbs. Each limb points somewhere on a sphere. Write that direction as two numbers, and the movement as how many steps it turns.</p>
+
+  <div class="read wide">
+    <figure>
+<svg viewBox="0 0 650 350" role="img" aria-label="Eshkol-Wachman style sketch: a grid with one row for each leg and one for weight, columns for time, and numbers in brackets for limb positions."><path class="l" d="M130 70H610M130 220H610M130 70V220M610 70V220M196 70V220M200 70V220M446 70V220"/><path class="t" d="M130 120H610M130 170H610M282 70V220M364 70V220M528 70V220"/><text x="120" y="99" text-anchor="end">R leg</text><text x="120" y="149" text-anchor="end">L leg</text><text x="120" y="199" text-anchor="end">weight</text><text x="165.0" y="58" text-anchor="middle">start</text><text x="241.0" y="58" text-anchor="middle">prep</text><text x="292" y="58" text-anchor="start">&amp;</text><text x="456" y="58" text-anchor="start">1</text><text x="152.0" y="102" font-size="24" style="font-size:24px" text-anchor="middle">(</text><text x="178.0" y="102" style="font-size:24px" text-anchor="middle">)</text><text x="165.0" y="92" text-anchor="middle" style="font-size:13px">0</text><text x="165.0" y="107" text-anchor="middle" style="font-size:13px">0</text><path class="l" d="M297.0 104V86M293.0 92l4-6 4 6"/><text x="309.0" y="100" style="font-size:14px">1</text><text x="330.0" y="102" font-size="24" style="font-size:24px" text-anchor="middle">(</text><text x="356.0" y="102" style="font-size:24px" text-anchor="middle">)</text><text x="343.0" y="92" text-anchor="middle" style="font-size:13px">1</text><text x="343.0" y="107" text-anchor="middle" style="font-size:13px">2</text><path class="l" d="M461.0 86V104M457.0 98l4 6 4-6"/><text x="473.0" y="100" style="font-size:14px">1</text><text x="494.0" y="102" font-size="24" style="font-size:24px" text-anchor="middle">(</text><text x="520.0" y="102" style="font-size:24px" text-anchor="middle">)</text><text x="507.0" y="92" text-anchor="middle" style="font-size:13px">0</text><text x="507.0" y="107" text-anchor="middle" style="font-size:13px">0</text><text x="152.0" y="152" font-size="24" style="font-size:24px" text-anchor="middle">(</text><text x="178.0" y="152" style="font-size:24px" text-anchor="middle">)</text><text x="165.0" y="142" text-anchor="middle" style="font-size:13px">0</text><text x="165.0" y="157" text-anchor="middle" style="font-size:13px">0</text><path class="l" d="M379.0 154V136M375.0 142l4-6 4 6"/><text x="391.0" y="150" style="font-size:14px">1</text><text x="412.0" y="152" font-size="24" style="font-size:24px" text-anchor="middle">(</text><text x="438.0" y="152" style="font-size:24px" text-anchor="middle">)</text><text x="425.0" y="142" text-anchor="middle" style="font-size:13px">1</text><text x="425.0" y="157" text-anchor="middle" style="font-size:13px">6</text><path class="l" d="M543.0 136V154M539.0 148l4 6 4-6"/><text x="555.0" y="150" style="font-size:14px">1</text><text x="576.0" y="152" font-size="24" style="font-size:24px" text-anchor="middle">(</text><text x="602.0" y="152" style="font-size:24px" text-anchor="middle">)</text><text x="589.0" y="142" text-anchor="middle" style="font-size:13px">0</text><text x="589.0" y="157" text-anchor="middle" style="font-size:13px">0</text><text x="165.0" y="199" text-anchor="middle">R + L</text><text x="241.0" y="199" text-anchor="middle">R + L</text><text x="323.0" y="199" text-anchor="middle">L</text><text x="405.0" y="199" text-anchor="middle">none</text><text x="487.0" y="199" text-anchor="middle">R</text><text x="569.0" y="199" text-anchor="middle">R + L</text><text class="nt" x="241.0" y="92" text-anchor="middle">knees</text><text class="nt" x="241.0" y="106" text-anchor="middle">bend</text><text class="nt" x="241.0" y="142" text-anchor="middle">knees</text><text class="nt" x="241.0" y="156" text-anchor="middle">bend</text><g transform="translate(170,300)"><text class="nt" x="-118" y="4">HORIZONTAL</text><circle class="t" cx="0" cy="0" r="30"/><path class="t" d="M0 -30V30M-30 0H30M-21 -21L21 21M-21 21L21 -21"/>
+<text x="0" y="-36" text-anchor="middle">0</text><text x="38" y="4">2</text><text x="0" y="46" text-anchor="middle">4</text><text x="-38" y="4" text-anchor="end">6</text>
+<text class="nt" x="54" y="-4">0 ahead,</text><text class="nt" x="54" y="10">2 dancer’s right</text></g>
+<g transform="translate(440,300)"><text class="nt" x="-84" y="4">VERTICAL</text><path class="t" d="M0 -30A30 30 0 0 1 0 30M0 -30V30M0 0H30M0 0L21 21M0 0L21 -21"/>
+<text x="-6" y="34" text-anchor="end">0</text><text x="26" y="30">1</text><text x="36" y="4">2</text><text x="26" y="-22">3</text><text x="-6" y="-26" text-anchor="end">4</text>
+<text class="nt" x="54" y="-4">0 down, 2 level,</text><text class="nt" x="54" y="10">45° per step</text></g><g class="c"><path class="n" d="M51 120H74M74 95V199M74 95H80M74 145H80M74 199H80"/><circle cx="40" cy="120" r="11"/><text x="40" y="124">1</text><path class="n" d="M290 40H602M290 40V46M602 40V46M400 35V40"/><circle cx="400" cy="24" r="11"/><text x="400" y="28">2</text><path class="n" d="M142 35V84H150"/><circle cx="142" cy="24" r="11"/><text x="142" y="28">3</text><path class="n" d="M301.0 35V82"/><circle cx="301.0" cy="24" r="11"/><text x="301.0" y="28">4</text><path class="n" d="M621 95H525.0"/><circle cx="632" cy="95" r="11"/><text x="632" y="99">5</text><path class="n" d="M621 199H612"/><circle cx="632" cy="199" r="11"/><text x="632" y="203">6</text></g></svg>      <figcaption>Reduced sketch drawn for this guide. Not a verified score. A real page has a row for every limb segment; the knee bends and the contact signs are replaced here by red words and plain labels.</figcaption>
+    </figure>
+    <div class="steps"><h3>Read this score, left to right</h3>
+      <ol>
+        <li><i>1</i><span><b>Rows are limbs.</b> A real score has a row for each segment of the body: thigh, lower leg, foot, pelvis, and so on. This sketch keeps one row for each whole leg and one for which foot carries the weight.</span></li>
+        <li><i>2</i><span><b>Columns are time.</b> Each column is one unit of time. Here a count is split into two units, so “and” and “1” take two columns each.</span></li>
+        <li><i>3</i><span><b>Brackets hold a position.</b> Two numbers: the vertical direction on top and the horizontal one below. Both legs start at 0 over 0, pointing straight down from the hip.</span></li>
+        <li><i>4</i><span><b>An arrow is a movement</b>, and the number is its size in 45° steps. The right leg swings up one step.</span></li>
+        <li><i>5</i><span><b>Where it arrives.</b> 1 over 2: one step up from vertical, toward horizontal direction 2, the dancer’s right. That is the dégagé to the side. On count 1 the same leg comes down one step, back to 0 over 0, now under the body.</span></li>
+        <li><i>6</i><span><b>Weight.</b> Both feet, then left only, then none: the dancer is in the air. Then right, then both. Meanwhile the left leg row repeats the same swing toward direction 6, the dancer’s left, and closes.</span></li>
+      </ol></div>
+  </div>
+
+  <div class="three">
+    <section><h3>Where it came from</h3>
+      <p>Noa Eshkol (1924 to 2007) was an Israeli dancer and choreographer. Avraham Wachman (1931 to 2010) was an architect, later a professor at the Technion. They published <i>Movement Notation</i> in London in 1958.</p>
+      <p>Eshkol wanted a choreographer to be able to compose on paper, as a composer does, and hand the score to dancers. She composed suites of dances from scores, performed without music.</p></section>
+    <section><h3>What it is for</h3>
+      <ul>
+        <li>Composing and recording dance without assuming any style. It does not know what a plié is. It only knows angles.</li>
+        <li>Science. Ilan Golani used it to analyse animal behaviour, starting with jackal courtship. Philip and Osnat Teitelbaum used it to study infants’ movement as an early sign of autism.</li>
+        <li>Also used for Feldenkrais lessons, sign language, sport, and as a model for computer animation and robotics.</li>
+      </ul></section>
+    <section><h3>How to read any Eshkol-Wachman score</h3>
+      <ol>
+        <li>Picture a stick figure. Every limb is a straight line between two joints.</li>
+        <li>Put a globe around each joint. The limb’s far end touches the globe somewhere.</li>
+        <li>The globe is marked in 45° steps: eight directions around, and steps from down to up.</li>
+        <li>Numbers in brackets are a position on that globe.</li>
+        <li>Arrows and numbers outside brackets are movements. There are three kinds: along a plane, rotating around the limb’s own axis, and tracing a cone.</li>
+        <li>Read rows as limbs and columns as time. When a heavy limb moves, it carries the lighter limbs attached to it.</li>
+      </ol></section>
+  </div>
+  <div class="foot">
+    <div><h3>What this sketch leaves out</h3><p>Separate rows for thigh, lower leg and foot, which is where the plié and the pointed foot would be written. Also turnout, which is a rotation of the limb around its own axis. A full score of this one step would be a dense table of numbers: exact, and slow to read as dance.</p></div>
+    <div class="src"><h3>Sources</h3><ul>
+      <li><a href="https://en.wikipedia.org/wiki/Eshkol-Wachman_movement_notation">Eshkol-Wachman movement notation, Wikipedia</a></li>
+      <li><a href="https://people.clas.ufl.edu/teitelb/eshkol-wachman-movement-notation-ewmn">EWMN, Teitelbaum lab, University of Florida</a></li>
+      <li><a href="https://www.britannica.com/art/dance-notation/Twentieth-century-developments">Dance notation, Britannica</a></li></ul></div>
+  </div>
+</article>
+
+<!-- ============ MOTIF / LMA ============ -->
+<article class="view" id="v-motif">
+  <div class="crumb"><a href="#home">← All systems</a><span>England and USA, 1960s · Valerie Preston-Dunlop, Ann Hutchinson Guest</span></div>
+  <h1>Motif notation and Laban Movement Analysis</h1>
+  <p class="essence">Write the idea of the movement and leave the details to the mover. A few Laban signs in one column say what kind of action happens. Effort signs say how it feels.</p>
+
+  <div class="read">
+    <figure>
+      <svg viewBox="0 0 460 330" role="img" aria-label="Motif sketch of a glissade: one column read upward with signs for sink, spring to the right, land and rise, plus a small Effort graph.">
+        <!-- time arrow -->
+        <path class="n" d="M40 296V96M35 106l5-10 5 10"/><text class="nt" x="28" y="84">time</text>
+        <!-- start double bar -->
+        <path class="l" d="M112 300H196M112 296H196"/>
+        <!-- A sink -->
+        <rect class="f" x="141" y="256" width="26" height="34"/>
+        <!-- B spring -->
+        <path class="l" d="M144 250V236M164 250V236M144 236Q134 222 144 208M164 236Q174 222 164 208M144 208V194M164 208V194"/>
+        <!-- direction: side right, middle -->
+        <path class="o" d="M186 250V194L222 222Z"/><circle class="f" cx="198" cy="222" r="2.200"/>
+        <!-- C land low -->
+        <rect class="f" x="141" y="152" width="26" height="34"/>
+        <!-- D rise to middle -->
+        <rect class="o" x="141" y="112" width="26" height="34"/><circle class="f" cx="154" cy="129" r="2.200"/>
+        <!-- end -->
+        <path class="l" d="M112 104H196M112 100H196"/>
+        <text x="104" y="290" text-anchor="end">prep</text><text x="104" y="250" text-anchor="end">&amp;</text><text x="104" y="186" text-anchor="end">1</text>
+        <!-- effort graph -->
+        <text class="nt" x="356" y="96" text-anchor="middle">EFFORT</text>
+        <path class="l" d="M342 176L366 146M366 146V112M366 146H400M342 176H376"/>
+        <text class="nt" x="372" y="118">light</text><text class="nt" x="406" y="150">direct</text><text class="nt" x="382" y="180">quick</text>
+        <!-- callouts -->
+        <g class="c">
+          <path class="n" d="M200 298H262"/><circle cx="274" cy="298" r="11"/><text x="274" y="302">1</text>
+          <path class="n" d="M171 273H262"/><circle cx="274" cy="273" r="11"/><text x="274" y="277">2</text>
+          <path class="n" d="M136 222H82"/><circle cx="70" cy="222" r="11"/><text x="70" y="226">3</text>
+          <path class="n" d="M226 222H262"/><circle cx="274" cy="222" r="11"/><text x="274" y="226">4</text>
+          <path class="n" d="M171 169H262M171 129H250L262 160"/><circle cx="274" cy="169" r="11"/><text x="274" y="173">5</text>
+          <path class="n" d="M356 190V214"/><circle cx="356" cy="226" r="11"/><text x="356" y="230">6</text>
+        </g>
+      </svg>
+      <figcaption>Illustrative approximation drawn for this guide. Not a verified score. The spring sign and the Effort graph are simplified, and the Effort reading is one dancer’s interpretation.</figcaption>
+    </figure>
+    <div class="steps"><h3>Read this score, from the bottom up</h3>
+      <ol>
+        <li><i>1</i><span><b>Start line.</b> The double line opens the score. There are no columns for body parts. The single column is the whole person.</span></li>
+        <li><i>2</i><span><b>Sink.</b> The Laban sign for “place, low”. Go down. It does not say how: you know it is a plié, the score does not.</span></li>
+        <li><i>3</i><span><b>Spring.</b> Short lines for the ground, curves for the air, short lines for the ground again: leave the floor and come back.</span></li>
+        <li><i>4</i><span><b>To the right.</b> A direction sign beside the spring. Side by side means at the same time, so: spring while going to your right.</span></li>
+        <li><i>5</i><span><b>Land low, then rise.</b> A black block, then a block with a dot: arrive low, come up to normal standing.</span></li>
+        <li><i>6</i><span><b>Effort.</b> Laban Movement Analysis adds the quality. Strokes on a small slash stand for light weight, direct use of space and quick time. A different dancer or teacher could mark this step differently.</span></li>
+      </ol></div>
+  </div>
+
+  <div class="three">
+    <section><h3>Where it came from</h3>
+      <p>Both grew from Rudolf Laban’s work. In England in the 1940s Laban studied factory workers’ movement and published <i>Effort</i> in 1947, the root of Laban Movement Analysis. Irmgard Bartenieff carried it to New York, where the Laban Institute of Movement Studies opened in 1978.</p>
+      <p>Valerie Preston-Dunlop, a student of Laban, began a simpler notation for improvisation in 1958 and published <i>Motif Writing for Dance</i> in 1967. Ann Hutchinson Guest reached the same idea while teaching children and built it into her Language of Dance, published as <i>Your Move</i> in 1983.</p></section>
+    <section><h3>What it is for</h3>
+      <ul>
+        <li>Teaching. Children and beginners can read and write it within a lesson.</li>
+        <li>Making. A Motif score works as a prompt: every dancer who reads it produces a different valid phrase.</li>
+        <li>Observing. Quick notes on what matters in a movement when there is no time for a full score.</li>
+        <li>Laban Movement Analysis is used by actors, dance and movement therapists, and researchers in animation and expressive robotics.</li>
+      </ul></section>
+    <section><h3>How to read any Motif score</h3>
+      <ol>
+        <li>Read from the bottom up, between the double lines.</li>
+        <li>One column is the whole body, unless a sign names a part.</li>
+        <li>Each sign is a kind of action: travel, turn, spring, a direction, balance, stillness.</li>
+        <li>Length is duration, as in Labanotation.</li>
+        <li>Signs side by side happen together.</li>
+        <li>Anything not written is your choice. That is the difference from Labanotation, which aims to write everything.</li>
+      </ol></section>
+  </div>
+  <div class="foot">
+    <div><h3>What this sketch leaves out</h3><p>Nearly everything that makes the step a glissade: fifth position, which foot leads, the slide along the floor, the close behind. You could not rebuild the step from this score, and that is by design. Motif writes what a movement is about, and Labanotation writes how it is done.</p></div>
+    <div class="src"><h3>Sources</h3><ul>
+      <li><a href="https://dnbtheorybb.blogspot.com/2016/01/motif-notation-how-did-it-start.html">Motif notation: how did it start, Dance Notation Bureau theory board</a></li>
+      <li><a href="https://en.wikipedia.org/wiki/Motif_description">Motif description, Wikipedia</a></li>
+      <li><a href="https://exhibitions.lib.umd.edu/bartenieff/motif-writing">Motif writing, Bartenieff exhibition, University of Maryland</a></li></ul></div>
+  </div>
+</article>
+
+<!-- ============ SUTTON ============ -->
+<article class="view" id="v-sutton">
+  <div class="crumb"><a href="#home">← All systems</a><span>Denmark and USA, 1973 · Valerie Sutton</span></div>
+  <h1>Sutton DanceWriting</h1>
+  <p class="essence">Stick figures on a staff, one for each position, like frames of a film. If you can read a drawing of a person, you can already read most of it.</p>
+
+  <div class="read wide">
+    <figure>
+<svg viewBox="0 0 650 286" role="img" aria-label="Sutton DanceWriting style sketch: seven stick figures on a five-line staff showing a glissade pose by pose."><path class="t" d="M100 60H612M100 100H612M100 140H612M100 180H612M100 220H612"/><path class="l" d="M100 60V220M385 60V220M606 60V220M612 60V220"/><text class="nt" x="92" y="104" text-anchor="end">shoulder line</text><text class="nt" x="92" y="144" text-anchor="end">hip line</text><text class="nt" x="92" y="184" text-anchor="end">knee line</text><text class="nt" x="92" y="224" text-anchor="end">foot line</text><text x="315" y="46" text-anchor="middle">&amp;</text><text x="420" y="46" text-anchor="middle">1</text><circle class="o" cx="140" cy="82" r="8"/><path class="l" d="M126 100H154M140 90V140M133 140H147"/><path class="l" d="M126 100Q120 130 135 152M154 100Q160 130 145 152"/><path class="l" d="M134 140L137 180L138 220h-9"/><path class="l" d="M146 140L143 180L142 220h9"/><circle class="o" cx="210" cy="94" r="8"/><path class="l" d="M196 112H224M210 102V152M203 152H217"/><path class="l" d="M196 112Q190 142 205 164M224 112Q230 142 215 164"/><path class="l" d="M204 152L193 186L208 220h-9"/><path class="l" d="M216 152L227 186L212 220h9"/><circle class="o" cx="280" cy="94" r="8"/><path class="l" d="M266 112H294M280 102V152M273 152H287"/><path class="l" d="M266 112Q260 142 275 164M294 112Q300 142 285 164"/><path class="l" d="M274 152L265 186L278 220h-9"/><path class="l" d="M286 152L300 180L316 212"/><circle class="o" cx="350" cy="70" r="8"/><path class="l" d="M336 88H364M350 78V128M343 128H357"/><path class="l" d="M336 88Q330 118 345 140M364 88Q370 118 355 140"/><path class="l" d="M344 128L344 168L342 206"/><path class="l" d="M356 128L356 168L358 206"/><circle class="o" cx="420" cy="94" r="8"/><path class="l" d="M406 112H434M420 102V152M413 152H427"/><path class="l" d="M406 112Q400 142 415 164M434 112Q440 142 425 164"/><path class="l" d="M414 152L400 180L384 212"/><path class="l" d="M426 152L435 186L422 220h9"/><circle class="o" cx="490" cy="94" r="8"/><path class="l" d="M476 112H504M490 102V152M483 152H497"/><path class="l" d="M476 112Q470 142 485 164M504 112Q510 142 495 164"/><path class="l" d="M484 152L473 186L488 220h-9"/><path class="l" d="M496 152L507 186L492 220h9"/><circle class="o" cx="560" cy="82" r="8"/><path class="l" d="M546 100H574M560 90V140M553 140H567"/><path class="l" d="M546 100Q540 130 555 152M574 100Q580 130 565 152"/><path class="l" d="M554 140L557 180L558 220h-9"/><path class="l" d="M566 140L563 180L562 220h9"/><path class="nd" d="M120 240H592V266H120Z"/><text class="nt" x="356" y="257" text-anchor="middle">under the staff: symbols for front and back, and for travel</text><g class="c"><path class="n" d="M60 31V88"/><circle cx="60" cy="20" r="11"/><text x="60" y="24">1</text><path class="n" d="M140 31V70"/><circle cx="140" cy="20" r="11"/><text x="140" y="24">2</text><path class="n" d="M210 31V82"/><circle cx="210" cy="20" r="11"/><text x="210" y="24">3</text><path class="n" d="M350 31V58"/><circle cx="350" cy="20" r="11"/><text x="350" y="24">4</text><path class="n" d="M455 31V70L436 84"/><circle cx="455" cy="20" r="11"/><text x="455" y="24">5</text><path class="n" d="M621 253H594"/><circle cx="632" cy="253" r="11"/><text x="632" y="257">6</text></g></svg>
+      <figcaption>Illustrative approximation drawn for this guide. Not a verified score. The figures are drawn as seen from behind, to match the Benesh page; check Sutton’s manuals for the system’s own viewing convention and its direction symbols.</figcaption>
+    </figure>
+    <div class="steps"><h3>Read this score, left to right</h3>
+      <ol>
+        <li><i>1</i><span><b>The staff is a ruler for the body.</b> The bottom line is the floor. The lines above it are knee, hip and shoulder height for a dancer standing straight.</span></li>
+        <li><i>2</i><span><b>Standing.</b> The first figure fits the lines exactly: shoulders on the shoulder line, hips on the hip line, feet on the foot line. Feet together, arms low: fifth position, bras bas.</span></li>
+        <li><i>3</i><span><b>Bend and the figure sinks.</b> In the plié the whole figure drops below its lines and the knees open outward.</span></li>
+        <li><i>4</i><span><b>Jump and the figure rises.</b> After the right leg reaches to the side, the figure lifts off: both feet are above the foot line, legs straight.</span></li>
+        <li><i>5</i><span><b>Count 1.</b> The figure lands on a bent right leg with the left leg out to the side, then closes into a plié, then stands.</span></li>
+        <li><i>6</i><span><b>Under the staff.</b> A flat drawing cannot show whether a leg is in front or behind. DanceWriting adds small symbols below the figures for that, as if seen from above. This sketch leaves the row empty.</span></li>
+      </ol></div>
+  </div>
+
+  <div class="three">
+    <section><h3>Where it came from</h3>
+      <p>Valerie Sutton, an American ballet student, began drawing stick figures to remember steps in 1966, when she was 15. In 1970 she went to Copenhagen to train with teachers of the Royal Danish Ballet and used her system to record the old Bournonville training steps.</p>
+      <p>Her first textbook, <i>Sutton Movement Shorthand: The Classical Ballet Key</i>, came out in December 1973. In 1974 she taught the system to members of the Royal Danish Ballet.</p></section>
+    <section><h3>What it is for</h3>
+      <ul>
+        <li>Fast notes. A dancer or teacher can jot a phrase down in rehearsal and read it back with little training.</li>
+        <li>Teaching and small archives, for example at the Boston Conservatory in the late 1970s.</li>
+        <li>Its best-known descendant is SignWriting. In 1974 researchers at the University of Copenhagen asked Sutton to adapt her figures for sign language, and that system is now used for sign languages in many countries.</li>
+      </ul></section>
+    <section><h3>How to read any DanceWriting score</h3>
+      <ol>
+        <li>Read left to right, one figure for each position.</li>
+        <li>Check the figure against the lines: foot, knee, hip, shoulder.</li>
+        <li>A figure below its lines is bending. A figure above them is in the air.</li>
+        <li>Read the limbs as drawn.</li>
+        <li>Look under the staff for direction symbols: they tell you front from back.</li>
+        <li>Look between the figures for movement symbols such as turns and paths, and above for the counts.</li>
+      </ol></section>
+  </div>
+  <div class="foot">
+    <div><h3>What this sketch leaves out</h3><p>The direction symbols, so the fifth position and the close behind are not actually distinguishable here. The trade-off of the system is the reverse of Labanotation’s: quick to learn and read, less exact about timing and about what happens between the pictures.</p></div>
+    <div class="src"><h3>Sources</h3><ul>
+      <li><a href="https://dancewriting.org/about/what/index.html">What is DanceWriting, dancewriting.org</a></li>
+      <li><a href="https://en.wikipedia.org/wiki/Valerie_Sutton">Valerie Sutton, Wikipedia</a></li>
+      <li><a href="https://www.dancewriting.org/archive/dw0008_DanceWriting_Catalog.pdf">DanceWriting catalog</a></li></ul></div>
+  </div>
+</article>
+
+<!-- ============ BALLET TERMS ============ -->
+<article class="view" id="v-ballet-terms">
+  <div class="crumb"><a href="#home">← All systems</a><span>France, from 1661 · the Académie Royale de Danse and every school since</span></div>
+  <h1>Ballet terminology</h1>
+  <p class="essence">The oldest notation in the studio is spoken. A French noun names a whole step. A few words after it say which way.</p>
+
+  <div class="read">
+    <figure>
+      <svg viewBox="0 0 460 300" role="img" aria-label="The call glissade derrière, à droite, split into three parts with a label under each.">
+        <text x="30" y="60">said on</text><text x="112" y="60">&amp;</text><text x="168" y="60">1</text>
+        <path class="t" d="M108 70H180M108 66V74M180 66V74"/>
+        <text class="s" x="30" y="130" style="font-size:36px">glissade</text>
+        <text class="s" x="166" y="130" style="font-size:36px">derrière,</text>
+        <text class="s" x="306" y="130" style="font-size:36px">à droite</text>
+        <path class="l" d="M30 144H150M166 144H292M306 144H428"/>
+        <text x="30" y="166">the step</text>
+        <text x="166" y="166">how it closes</text>
+        <text x="306" y="166">where it goes</text>
+        <text class="nt" x="30" y="184">from glisser,</text><text class="nt" x="30" y="198">to glide</text>
+        <text class="nt" x="166" y="184">behind</text>
+        <text class="nt" x="306" y="184">to the right</text>
+        <path class="nd" d="M30 228H428V276H30Z"/>
+        <text class="nt" x="42" y="248">not said, but understood: start and finish in fifth,</text>
+        <text class="nt" x="42" y="264">plié before and after, arms bras bas, legs turned out</text>
+        <g class="c">
+          <path class="n" d="M90 96V108"/><circle cx="90" cy="84" r="11"/><text x="90" y="88">1</text>
+          <path class="n" d="M228 96V108"/><circle cx="228" cy="84" r="11"/><text x="228" y="88">2</text>
+          <path class="n" d="M366 96V108"/><circle cx="366" cy="84" r="11"/><text x="366" y="88">3</text>
+          <path class="n" d="M184 56H206"/><circle cx="218" cy="56" r="11"/><text x="218" y="60">4</text>
+          <path class="n" d="M432 252H436"/><circle cx="446" cy="252" r="11"/><text x="446" y="256">5</text>
+        </g>
+      </svg>
+      <figcaption>This one is not a drawing of a score. It is the teacher’s call from the movement block slide, taken apart.</figcaption>
+    </figure>
+    <div class="steps"><h3>Read this call, in the order it is said</h3>
+      <ol>
+        <li><i>1</i><span><b>The noun is the step.</b> <i>Glissade</i> stands for the whole recipe of seven poses: plié, slide one foot out, spring, land on it, slide the other foot in, plié. A dancer hears one word and the body supplies the rest.</span></li>
+        <li><i>2</i><span><b>The first qualifier</b> picks one version of the step. <i>Derrière</i> means behind. Here it says the closing foot closes behind, so the right foot is in front at the start and at the end.</span></li>
+        <li><i>3</i><span><b>The second qualifier</b> gives the side. <i>À droite</i>: travel to your right, so the right foot leads.</span></li>
+        <li><i>4</i><span><b>Timing is counted aloud.</b> The teacher says “and one” or claps it. The words themselves carry no rhythm.</span></li>
+        <li><i>5</i><span><b>Most of the step is never said.</b> Fifth position, turnout, the plié, the arms. Ballet vocabulary works because the listener already has the technique.</span></li>
+      </ol></div>
+  </div>
+
+  <div class="three">
+    <section><h3>Where it came from</h3>
+      <p>Louis XIV founded the Académie Royale de Danse in Paris in 1661. His dancing master Pierre Beauchamp is credited with fixing the five positions of the feet. Ballet spread across Europe from there and kept its French words.</p>
+      <p>Later schools each wrote the vocabulary down their own way: Bournonville in Denmark, Cecchetti in Italy and England, Vaganova in Russia, the Royal Academy of Dance in Britain. Dictionaries such as Gail Grant’s <i>Technical Manual and Dictionary of Classical Ballet</i> (1950) collect the terms.</p></section>
+    <section><h3>What it is for</h3>
+      <ul>
+        <li>Class. A teacher sets a sixteen-count combination in a few seconds of speech, and thirty dancers do it.</li>
+        <li>Rehearsal notes and written syllabi.</li>
+        <li>In this project it is the first writing of every movement block, and the layer the language model reads video into.</li>
+      </ul></section>
+    <section><h3>How to read any ballet call</h3>
+      <ol>
+        <li>Find the noun. It names the step: <i>glissade, jeté, assemblé, pas de bourrée</i>.</li>
+        <li>Read the words after it for direction: <i>devant</i> front, <i>derrière</i> behind, <i>dessus</i> over, <i>dessous</i> under, <i>en avant</i> forward, <i>en arrière</i> backward.</li>
+        <li>Look for the side: <i>à droite, à gauche</i>.</li>
+        <li>Look for modifiers: <i>battu</i> beaten, <i>en tournant</i> turning, <i>fermé</i> closed.</li>
+        <li>Body facing has its own words: <i>croisé, effacé, écarté, en face</i>.</li>
+        <li>Ask which school. The same words can mean different things.</li>
+      </ol></section>
+  </div>
+  <div class="foot">
+    <div><h3>What it leaves out</h3><p>Rhythm, quality, and anything the listener is expected to know. It is also not one language. In Cecchetti-based dictionaries, <i>glissade derrière</i> means the leading foot starts behind and finishes behind. In this project’s block it means the closing foot closes behind, with the leading foot in front throughout. The same two words describe two different steps, which is one reason written notation exists.</p></div>
+    <div class="src"><h3>Sources</h3><ul>
+      <li><a href="https://en.wikipedia.org/wiki/Glossary_of_ballet">Glossary of ballet, Wikipedia</a></li>
+      <li><a href="https://en.wikipedia.org/wiki/Acad%C3%A9mie_Royale_de_Danse">Académie Royale de Danse, Wikipedia</a></li>
+      <li><a href="https://www.loc.gov/collections/dance-instruction-manuals-from-1490-to-1920/articles-and-essays/western-social-dance-an-overview-of-the-collection/baroque-dance/">Baroque dance, Library of Congress</a></li></ul></div>
+  </div>
+</article>
+
+<!--NEXT-->
+</main>
+<script>
+/* order of the index; a system appears as "in progress" until its <article id="v-…"> exists */
+var ORDER=[
+ ['ballet-terms','Ballet terminology','1661','Words a teacher calls out.'],
+ ['feuillet','Beauchamp-Feuillet','1700','A floor track with step signs along it.'],
+ ['stepanov','Stepanov','1892','Music notes on a staff for the body.'],
+ ['labanotation','Labanotation','1928','Blocks on a vertical staff, read from the bottom up.'],
+ ['benesh','Benesh Movement Notation','1955','Marks on a five-line stave, seen from behind.'],
+ ['eshkol-wachman','Eshkol-Wachman','1958','Numbers in a grid, one row per limb.'],
+ ['motif','Motif and Laban Movement Analysis','1960s','The main idea of a movement, in a few signs.'],
+ ['sutton','Sutton DanceWriting','1973','Stick figures on a staff.']
+];
+function has(id){return !!document.getElementById('v-'+id);}
+var nav=document.getElementById('nav'), idx=document.getElementById('idx');
+function build(){
+  var h='<a class="home" href="#home">Notation 101</a>', g='';
+  ORDER.forEach(function(s){
+    var ok=has(s[0]);
+    h+='<a href="#'+s[0]+'" data-id="'+s[0]+'"'+(ok?'':' class="todo"')+'>'+s[1]+'</a>';
+    g+='<a href="#'+s[0]+'"'+(ok?'':' class="todo"')+'><b>'+s[1]+'</b><span>'+s[3]+'</span><em>'+s[2]+(ok?' · open →':' · being drawn')+'</em></a>';
+  });
+  nav.innerHTML=h; idx.innerHTML=g;
+  /* previous / next links at the foot of each system */
+  var done=ORDER.filter(function(s){return has(s[0]);});
+  done.forEach(function(s,i){
+    var a=document.getElementById('v-'+s[0]); if(a.querySelector('.pn')) return;
+    var p=done[(i+done.length-1)%done.length], n=done[(i+1)%done.length], d=document.createElement('div');
+    d.className='pn';
+    d.innerHTML=(done.length>1?'<a href="#'+p[0]+'">← '+p[1]+'</a><a href="#home">All systems</a><a href="#'+n[0]+'">'+n[1]+' →</a>':'<a href="#home">← All systems</a>');
+    a.appendChild(d);
+  });
+}
+function show(){
+  var id=(location.hash||'#home').slice(1); if(id!=='home'&&!has(id)) id='home';
+  document.querySelectorAll('.view').forEach(function(v){v.hidden=v.id!=='v-'+id;});
+  nav.querySelectorAll('a').forEach(function(a){ if(a.dataset.id===id||(id==='home'&&a.classList.contains('home'))) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
+  window.scrollTo(0,0);
+}
+build(); show(); window.addEventListener('hashchange',show);
+</script>
+</body></html>

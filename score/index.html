@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="en" data-look="a">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Allegro first-pass parse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400;1,500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: one screen. The portrait video is pinned left at full height; two row-aligned tables share the rest;
+     a legend and score strip runs along the bottom. French pas names are set in italic serif, as ballet terms are in print;
+     counts and seconds are monospaced. Filled = identified by the model; hollow = the repeat on the other side.
+     Certainty colours are semantic; what a person changed is black, with a diamond.
+     In the Model view the human verdict is stamped on each step: a filled stamp for wrong, an outlined one for meh (half right).
+     Three looks, each single-theme by choice (the page is screenshotted for slides): A pills on white, B bands on white, C vector on black. */
+  --paper:#FFFFFF; --surface:#FFFFFF; --ink:#12151C; --muted:#5F6775; --line:#D9DDE4; --line-soft:#F1F3F6;
+  --accent:#12151C; --accent-tint:#FFFFFF;
+  --hi:#1B8A4B; --hi-tint:#DDF2E5; --mid:#E0900A; --mid-tint:#FCEBC8; --lo:#CF3427; --lo-tint:#FBDFDB;
+  --now:#12151C; --now-tint:#F3F5F8; --btn-on:#12151C; --btn-on-ink:#FFFFFF;
+  --font-display:"Newsreader", "Iowan Old Style", Georgia, serif;
+  --font-pas:"Newsreader", "Iowan Old Style", Georgia, serif;
+  --font-ui:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono:"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --row-h:28px;
+  color-scheme:light;
+}
+:root[data-look="b"]{
+  --hi-tint:#CFEEDB; --mid-tint:#FDE4AE; --lo-tint:#F9D0CA; --accent-tint:#FFFFFF; --line:#C9CED7;
+}
+:root[data-look="c"]{
+  --paper:#000000; --surface:#000000; --ink:#E4F2E8; --muted:#8C9A90; --line:#2C352F; --line-soft:#111613;
+  --accent:#FFFFFF; --accent-tint:#161616;
+  --hi:#4FE08C; --hi-tint:#0B1F13; --mid:#FFC247; --mid-tint:#241A05; --lo:#FF6B5E; --lo-tint:#260E0B;
+  --now:#E4F2E8; --now-tint:#121A15; --btn-on:#E4F2E8; --btn-on-ink:#000000;
+  --font-display:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --font-pas:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --font-ui:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme:dark;
+}
+:root[data-look="s"]{
+  /* Slide: the black and white of the presentation deck. White ground, black ink and rules, square corners,
+     EB Garamond for titles and pas names, small mono capitals for labels. Selected is inverted.
+     Certainty keeps its three colours but only as small marks: a dot, a timeline segment, the caption bar. */
+  --paper:#FFFFFF; --surface:#FFFFFF; --ink:#000000; --muted:#555555; --line:#000000; --line-soft:#FFFFFF;
+  --accent:#000000; --accent-tint:transparent;
+  --hi-tint:transparent; --mid-tint:transparent; --lo-tint:transparent;
+  --now:#000000; --now-tint:#FFFFFF; --btn-on:#000000; --btn-on-ink:#FFFFFF;
+  --font-display:"EB Garamond", "Songti SC", Georgia, serif;
+  --font-pas:"EB Garamond", "Songti SC", Georgia, serif;
+  --font-ui:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 13px/1.4 var(--font-ui);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+.app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;padding:14px 18px}
+
+/* header */
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 28px;flex-wrap:wrap}
+.title{max-width:74ch}
+.title h1{margin:0;font:500 27px/1.08 var(--font-display);letter-spacing:-.01em;text-wrap:balance}
+.title h1 em{font-style:italic;font-weight:400}
+.title p{margin:6px 0 0;font:400 13px/1.4 var(--font-ui);color:var(--ink)}
+.title p.meta{margin-top:4px;color:var(--muted);font:400 11.5px/1.3 var(--font-mono)}
+.title b{font-weight:600}
+.run{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden;margin:0}
+.run div{padding:6px 12px 7px;border-left:1px solid var(--line)}
+.run div:first-child{border-left:0}
+.run dt{font:500 9.5px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.run dd{margin:4px 0 0;font:500 13px/1.1 var(--font-ui);white-space:nowrap}
+.run dd.pending{color:var(--muted);font-weight:400}
+.top-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ghost-btn{border:1px solid var(--line);background:transparent;border-radius:8px;padding:5px 9px;white-space:nowrap;cursor:pointer;font-size:12px;color:var(--muted)}
+.ghost-btn:hover{color:var(--ink);border-color:var(--muted)}
+
+/* work area */
+.work{container-type:size;display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0 14px;min-height:0}
+.stage{grid-row:1 / span 2;width:clamp(300px, calc((100cqh - 132px) * 0.5625), 36cqw);display:flex;flex-direction:column;gap:8px;min-height:0}
+.screen{position:relative;border-radius:10px;overflow:hidden;background:#0b0c0f;cursor:pointer;flex:1 1 auto;min-height:0;container-type:inline-size}
+.screen video{display:block;width:100%;height:100%;object-fit:cover}
+.ov{position:absolute;pointer-events:none;color:#fff;font-family:var(--font-mono)}
+.ov-tl{top:10px;left:10px;right:78px;display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+.ov-tr{top:10px;right:10px;text-align:right}
+.ov-tr .chip{text-align:right;line-height:1.35}
+.chip{display:inline-block;padding:4px 8px;border-radius:5px;background:rgba(10,12,16,.62);backdrop-filter:blur(6px);font:500 11px/1.1 var(--font-mono);letter-spacing:.02em}
+.chip.sample{background:repeating-linear-gradient(135deg,rgba(10,12,16,.78) 0 7px,rgba(10,12,16,.55) 7px 14px);color:#FFD88A}
+.cap{left:0;right:0;bottom:0;padding:44px 14px 14px;background:linear-gradient(to top,rgba(8,9,12,.86),rgba(8,9,12,.55) 55%,rgba(8,9,12,0))}
+.cap-in{border-left:4px solid var(--c,#fff);padding-left:11px}
+.cap[data-echo="1"] .cap-in{border-left-style:dashed;border-left-width:3px}
+.cap[data-cert="hi"]{--c:#3FD07F}.cap[data-cert="mid"]{--c:#FFB829}.cap[data-cert="lo"]{--c:#FF6A5C}.cap[data-cert="edited"]{--c:#FFFFFF}
+.cap-k{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font:500 13px/1.1 var(--font-mono)}
+.cap-k b{font-weight:500;font-size:15px}
+.cap-k span{color:var(--c);font-size:11px;letter-spacing:.04em}
+.cap-n{margin-top:6px;font:italic 400 clamp(22px,8.2cqw,34px)/1.08 var(--font-pas);text-wrap:balance}
+.cap.empty .cap-in{border-color:rgba(255,255,255,.3)}
+/* the human verdict, stamped over the model's caption: filled = wrong, outline = meh */
+.stamp{position:absolute;right:12px;top:4px;transform:rotate(-8deg);border:3px solid #fff;padding:6px 11px 5px;font:500 clamp(20px,8.4cqw,31px)/1 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;pointer-events:none}
+.stamp[data-v="wrong"]{background:#fff;color:#000}
+.stamp[data-v="half"]{background:rgba(0,0,0,.45);color:#fff}
+.cap.struck .cap-n{text-decoration:line-through;text-decoration-thickness:2px;color:rgba(255,255,255,.72)}
+/* the same stamp on the rows of table 1 */
+.vs{flex:none;margin-left:auto;transform:rotate(-4deg);border:1.5px solid var(--ink);padding:3px 7px 2px;font:500 10.5px/1 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink);background:var(--surface);white-space:nowrap}
+.vs[data-v="wrong"]{background:var(--ink);color:var(--surface)}
+:root[data-src="yours"] .vs{display:none}
+:root:not([data-src="yours"]) tr[data-v] .cw{display:none}
+:root:not([data-src="yours"]) tr[data-v] .nm{text-decoration:line-through;text-decoration-thickness:1.5px}
+.cap.empty .cap-n{color:rgba(255,255,255,.55);font-size:16px}
+
+/* timeline */
+.tl{position:relative;height:42px;touch-action:none;cursor:ew-resize;user-select:none;flex:none}
+.tl-ph{position:absolute;top:0;font:500 9.5px/1 var(--font-mono);color:var(--muted);transform:translateX(1px)}
+.tl-ph::after{content:"";position:absolute;left:-1px;top:11px;width:1px;height:29px;background:var(--line)}
+.lane{position:absolute;left:0;right:0;height:10px}
+.lane.m{top:13px}.lane.y{top:27px}
+.seg{position:absolute;top:0;bottom:0;border-radius:2px;background:var(--c);min-width:2px}
+.seg.hi{--c:var(--hi)}.seg.mid{--c:var(--mid)}.seg.lo{--c:var(--lo)}.seg.edited{--c:var(--accent)}
+.seg.echo{background:transparent;box-shadow:inset 0 0 0 1.5px var(--c)}
+.seg.rm{background:transparent;box-shadow:inset 0 0 0 1px var(--muted);opacity:.6}
+.lane.y .seg{opacity:.55}.lane.y .seg.edited,.lane.y .seg.okd{opacity:1}
+.head{position:absolute;top:9px;bottom:0;width:2px;margin-left:-1px;background:var(--now);border-radius:1px;pointer-events:none}
+.head::before{content:"";position:absolute;top:-4px;left:-3px;width:8px;height:8px;border-radius:50%;background:var(--now)}
+
+/* transport */
+.tp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex:none}
+.tp-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center;width:100%}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:7px;height:28px;padding:0 9px;cursor:pointer;font:500 11.5px/1 var(--font-ui);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--muted)}
+.btn[aria-pressed="true"],.btn.play{background:var(--btn-on);color:var(--btn-on-ink);border-color:var(--btn-on)}
+.btn.play{min-width:54px;justify-content:center}
+.btn.mono{font-family:var(--font-mono);font-weight:400;padding:0 6px}
+.seggroup{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--surface)}
+.seggroup .btn{border:0;border-radius:0;border-left:1px solid var(--line)}
+.seggroup .btn:first-child{border-left:0}
+.grow{flex:1}
+.tp-lab{font:500 9.5px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+/* panels and tables */
+.panel{grid-row:1 / span 2;display:grid;grid-template-rows:subgrid;background:var(--surface);border:1px solid var(--line);border-radius:10px;min-height:0;overflow:hidden}
+.panel-head{display:flex;align-items:center;align-content:center;gap:6px 8px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap;min-height:48px}
+.panel-head h2{margin:0;font:500 17px/1.1 var(--font-display);display:flex;align-items:baseline;gap:8px}
+.panel-head h2 small{font:500 10px/1 var(--font-mono);color:var(--muted);letter-spacing:.06em}
+.tag{display:inline-flex;align-items:center;gap:5px;font:500 10.5px/1 var(--font-mono);letter-spacing:.03em;padding:4px 7px;border-radius:5px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tag.model{color:var(--ink);border-color:var(--ink)}
+.tag.sample{border-color:transparent;color:var(--ink);background:repeating-linear-gradient(135deg,var(--mid-tint) 0 7px,transparent 7px 14px);box-shadow:inset 0 0 0 1px var(--mid)}
+.tag.edit{color:var(--accent);border-color:var(--accent)}
+.tag svg{width:10px;height:10px}
+.save{font:400 10.5px/1 var(--font-mono);color:var(--muted)}
+.scroll{overflow:auto;min-height:0;scrollbar-width:thin}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+thead th{position:sticky;top:0;z-index:1;background:var(--surface);font:500 9.5px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;padding:8px 6px 7px;box-shadow:inset 0 -1px 0 var(--line)}
+th.c-ph,td.c-ph{width:58px;padding-left:16px}
+th.c-ct,td.c-ct{width:56px}
+th.c-t,td.c-t{width:128px}
+th.c-act,td.c-act{width:86px;padding-right:10px;text-align:right}
+tbody td{height:var(--row-h);padding:0 6px;vertical-align:middle;overflow:hidden}
+tbody tr{cursor:pointer}
+tbody tr.ph-start td{box-shadow:inset 0 1px 0 var(--line)}
+tbody tr:first-child td{box-shadow:none}
+td.c-ph{font:500 clamp(15px, calc(var(--row-h) * .5), 20px)/1 var(--font-display);color:var(--muted)}
+tr.ph-start td.c-ph{color:var(--ink)}
+td.c-ct{font:500 clamp(12.5px, calc(var(--row-h) * .38), 15px)/1 var(--font-mono);font-variant-numeric:tabular-nums}
+td.c-t{font:400 clamp(12.5px, calc(var(--row-h) * .38), 15px)/1 var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.c-t .dash{color:var(--muted);padding:0 1px}
+tbody tr:hover td{background:var(--line-soft)}
+tbody tr.now td,tbody tr.sel td{background:var(--now-tint)}
+tbody tr.sel td:first-child{box-shadow:inset 4px 0 0 var(--muted)}
+tbody tr.now td:first-child,tbody tr.now.sel td:first-child{box-shadow:inset 4px 0 0 var(--now)}
+tbody tr.now.ph-start td:first-child{box-shadow:inset 4px 0 0 var(--now),inset 0 1px 0 var(--line)}
+
+tbody tr{--c:var(--muted);--tint:transparent}
+tbody tr[data-cert="hi"]{--c:var(--hi);--tint:var(--hi-tint)}
+tbody tr[data-cert="mid"]{--c:var(--mid);--tint:var(--mid-tint)}
+tbody tr[data-cert="lo"]{--c:var(--lo);--tint:var(--lo-tint)}
+tbody tr[data-cert="edited"]{--c:var(--accent);--tint:var(--accent-tint)}
+.pc{display:flex;align-items:center;gap:10px;min-width:0}
+.pill{display:inline-flex;align-items:center;gap:7px;min-width:0;padding:2px 11px 2px 8px;border-radius:13px;background:var(--tint);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 38%,transparent)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
+[data-cert="mid"] .dot,.mid>.dot{background:linear-gradient(90deg,var(--c) 50%,transparent 50%);box-shadow:inset 0 0 0 1.5px var(--c)}
+[data-cert="lo"] .dot,.lo>.dot{background:transparent;box-shadow:inset 0 0 0 2px var(--c)}
+[data-cert="edited"] .dot,.edited>.dot{border-radius:1.5px;transform:rotate(45deg) scale(.86);background:var(--c);box-shadow:none}
+.nm{font:italic 400 clamp(15px, calc(var(--row-h) * .56), 21px)/1.2 var(--font-pas);min-width:1ch;overflow-wrap:break-word}
+.cw,.eq{font:500 9.5px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.cw{display:none;margin-left:auto;color:color-mix(in srgb,var(--c) 70%,var(--ink))}
+.eq{color:var(--muted)}
+
+/* hollow: the repeat on the other side */
+tr.mir .pill{background:transparent;box-shadow:none;outline:1.5px dashed color-mix(in srgb,var(--c) 75%,transparent);outline-offset:-1.5px}
+tr.mir td.c-ph,tr.mir td.c-ct,tr.mir td.c-t{color:var(--muted)}
+tr.mir.ph-start td.c-ph{color:var(--ink)}
+tr.band .pill{--c:var(--ink);gap:8px;padding-left:10px}
+tr.band .mi{font:500 13px/1 var(--font-mono);color:var(--muted)}
+tr.rep .but{color:var(--muted)}
+[data-look="b"] tr.rep:not(.ph-start) td.c-ph{color:transparent}
+.legend-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.short-btn{height:24px;padding:0 9px;font:500 10.5px/1 var(--font-mono);color:var(--muted)}
+.short-btn[aria-pressed="true"]{color:var(--btn-on-ink)}
+tr.divider{cursor:default}
+tr.divider td{height:calc(var(--row-h) + 4px);padding:0 10px 0 16px}
+tr.divider:hover td{background:transparent}
+.dv{display:flex;align-items:center;gap:10px}
+.dv::before,.dv::after{content:"";height:0;border-top:1.5px dashed var(--muted);flex:1}
+.dv::before{flex:0 0 18px}
+.dv::after{min-width:8px}
+.dv span{font:500 10px/1.3 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.dv span i{font-style:normal;color:var(--muted)}
+.dv button{order:2;flex:none;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 8px;cursor:pointer;font:500 10.5px/1.2 var(--font-mono);color:var(--muted);white-space:nowrap}
+.dv button:hover{color:var(--ink);border-color:var(--muted)}
+
+/* editable cells in table 2 */
+[contenteditable]{outline:none;border-radius:3px;cursor:text;text-decoration:underline dotted color-mix(in srgb,var(--muted) 55%,transparent);text-underline-offset:3px;text-decoration-thickness:1px}
+[contenteditable]:hover{text-decoration-color:var(--accent)}
+[contenteditable]:focus{text-decoration:none;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}
+[contenteditable]:empty::before{content:attr(data-ph);color:var(--muted)}
+.t-in{display:inline-block;min-width:4.2ch;padding:2px 1px}
+.t-in.edited,.lab-in.edited{color:var(--accent);font-weight:500}
+tr.removed .nm,tr.removed td.c-t,tr.removed td.c-ct,tr.removed td.c-ph{text-decoration:line-through;color:var(--muted)}
+tr.removed{--c:var(--muted)!important;--tint:transparent!important}
+tr.added td.c-ph,tr.added td.c-ct{color:var(--accent)}
+tr.ghost td{color:var(--muted);font:400 10.5px/1 var(--font-mono);letter-spacing:.04em;background:repeating-linear-gradient(135deg,var(--line-soft) 0 6px,transparent 6px 12px);cursor:default}
+.act{display:inline-flex;gap:3px}
+.ib{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:transparent;cursor:pointer;display:inline-grid;place-items:center;padding:0;color:var(--muted);font:500 11px/1 var(--font-ui)}
+.ib:hover{border-color:var(--muted);color:var(--ink)}
+.ib.ok[aria-pressed="true"]{background:var(--hi);border-color:var(--hi);color:#fff}
+.ib.half[aria-pressed="true"]{background:var(--mid);border-color:var(--mid);color:#fff}
+.ib.rm[aria-pressed="true"]{background:var(--lo);border-color:var(--lo);color:#fff}
+
+/* footer */
+.foot{display:flex;justify-content:space-between;align-items:center;gap:8px 24px;flex-wrap:wrap;font:400 11.5px/1.2 var(--font-mono);color:var(--muted)}
+.legend{display:flex;gap:6px 16px;flex-wrap:wrap;align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend b{color:var(--ink);font-weight:500}
+.legend .lg-t{color:var(--ink)}
+.legend .hi{--c:var(--hi)}.legend .mid{--c:var(--mid)}.legend .lo{--c:var(--lo)}.legend .edited{--c:var(--accent)}
+.legend .hol{width:22px;height:11px;border-radius:6px;outline:1.5px dashed var(--muted);outline-offset:-1.5px}
+.score{display:flex;gap:6px 18px;flex-wrap:wrap}
+.score b{color:var(--ink);font-weight:500}
+.tabs{display:none}
+
+/* ---- Look B: bands. The whole row carries the certainty colour; the phrase numeral stands once per phrase. ---- */
+[data-look="b"] .panel{border:0;border-radius:0;border-top:2px solid var(--ink)}
+[data-look="b"] .panel-head{padding-left:2px;padding-right:0;border-bottom:0}
+[data-look="b"] .panel-head h2{font-size:19px}
+[data-look="b"] thead th{box-shadow:none}
+[data-look="b"] th.c-ph,[data-look="b"] td.c-ph{padding-left:4px;width:50px}
+[data-look="b"] tbody td{border-bottom:2px solid var(--surface)}
+[data-look="b"] tbody tr.ph-start td{box-shadow:inset 0 2px 0 var(--ink)}
+[data-look="b"] tbody tr:first-child td{box-shadow:inset 0 2px 0 var(--ink)}
+[data-look="b"] td.c-ph{color:transparent;font-size:clamp(18px, calc(var(--row-h) * .66), 26px)}
+[data-look="b"] tr.ph-start td.c-ph,[data-look="b"] tr.added td.c-ph{color:var(--ink)}
+[data-look="b"] tbody tr:not(.mir):not(.ghost) td:not(.c-ph){background:var(--tint)}
+[data-look="b"] td.c-ct{padding-left:10px}
+[data-look="b"] .pill{background:transparent;box-shadow:none;padding-left:0}
+[data-look="b"] .cw{display:block;padding-right:6px}
+[data-look="b"] #scY .cw{display:none} /* table 2 is narrower by the Check column; its colour band already says how sure */
+[data-look="b"] tr.mir .pill{outline:0}
+[data-look="b"] tr.mir td:not(.c-ph){background:transparent;border-top:1.5px dashed color-mix(in srgb,var(--c) 70%,transparent);border-bottom:1.5px dashed color-mix(in srgb,var(--c) 70%,transparent)}
+[data-look="b"] tr.band td:not(.c-ph){border-color:var(--muted)}
+[data-look="b"] tr.divider td{background:transparent!important;border:0!important;padding-left:4px}
+[data-look="b"] tbody tr:hover td:not(.c-ph){filter:brightness(.97)}
+[data-look="b"] tbody tr:hover td.c-ph{background:transparent}
+[data-look="b"] tbody tr.now td.c-ph,[data-look="b"] tbody tr.sel td.c-ph{background:transparent}
+[data-look="b"] tbody tr.sel td:not(.c-ph){box-shadow:inset 0 1.5px 0 var(--muted),inset 0 -1.5px 0 var(--muted)}
+[data-look="b"] tbody tr.now td:not(.c-ph){box-shadow:inset 0 2px 0 var(--now),inset 0 -2px 0 var(--now)}
+[data-look="b"] tbody tr.now td.c-ct{box-shadow:inset 0 2px 0 var(--now),inset 0 -2px 0 var(--now),inset 5px 0 0 var(--now)}
+[data-look="b"] tbody tr.now td:first-child,[data-look="b"] tbody tr.sel td:first-child{box-shadow:none}
+[data-look="b"] tbody tr.now.ph-start td:first-child,[data-look="b"] tbody tr.sel.ph-start td:first-child{box-shadow:inset 0 2px 0 var(--ink)}
+[data-look="b"] .run{border-radius:0;border-width:0 0 0 2px;border-color:var(--ink)}
+
+
+/* ---- Look S: slide. Black and white, after the presentation deck. Rows as in B, without the colour bands. ---- */
+[data-look="s"] .panel{border:0;border-radius:0;border-top:2px solid var(--ink)}
+[data-look="s"] .panel-head{padding-left:2px;padding-right:0;border-bottom:0}
+[data-look="s"] .panel-head h2{font-size:19px}
+[data-look="s"] thead th{box-shadow:none}
+[data-look="s"] th.c-ph,[data-look="s"] td.c-ph{padding-left:4px;width:50px}
+[data-look="s"] tbody td{border-bottom:2px solid var(--surface)}
+[data-look="s"] tbody tr.ph-start td{box-shadow:inset 0 2px 0 var(--ink)}
+[data-look="s"] tbody tr:first-child td{box-shadow:inset 0 2px 0 var(--ink)}
+[data-look="s"] td.c-ph{color:transparent;font-size:clamp(18px, calc(var(--row-h) * .66), 26px)}
+[data-look="s"] tr.ph-start td.c-ph,[data-look="s"] tr.added td.c-ph{color:var(--ink)}
+[data-look="s"] tbody tr:not(.mir):not(.ghost) td:not(.c-ph){background:var(--tint)}
+[data-look="s"] td.c-ct{padding-left:10px}
+[data-look="s"] .pill{background:transparent;box-shadow:none;padding-left:0}
+[data-look="s"] .cw{display:block;padding-right:6px}
+[data-look="s"] #scY .cw{display:none} /* table 2 is narrower by the Check column; its colour band already says how sure */
+[data-look="s"] tr.mir .pill{outline:0}
+[data-look="s"] tr.mir td:not(.c-ph){background:transparent;border-top:1.5px dashed color-mix(in srgb,var(--c) 70%,transparent);border-bottom:1.5px dashed color-mix(in srgb,var(--c) 70%,transparent)}
+[data-look="s"] tr.band td:not(.c-ph){border-color:var(--muted)}
+[data-look="s"] tr.divider td{background:transparent!important;border:0!important;padding-left:4px}
+[data-look="s"] tbody tr:hover td:not(.c-ph){filter:brightness(.97)}
+[data-look="s"] tbody tr:hover td.c-ph{background:transparent}
+[data-look="s"] tbody tr.now td.c-ph,[data-look="s"] tbody tr.sel td.c-ph{background:transparent}
+[data-look="s"] tbody tr.sel td:not(.c-ph){box-shadow:inset 0 1.5px 0 var(--muted),inset 0 -1.5px 0 var(--muted)}
+[data-look="s"] tbody tr.now td:not(.c-ph){box-shadow:inset 0 2px 0 var(--now),inset 0 -2px 0 var(--now)}
+[data-look="s"] tbody tr.now td.c-ct{box-shadow:inset 0 2px 0 var(--now),inset 0 -2px 0 var(--now),inset 5px 0 0 var(--now)}
+[data-look="s"] tbody tr.now td:first-child,[data-look="s"] tbody tr.sel td:first-child{box-shadow:none}
+[data-look="s"] tbody tr.now.ph-start td:first-child,[data-look="s"] tbody tr.sel.ph-start td:first-child{box-shadow:inset 0 2px 0 var(--ink)}
+[data-look="s"] .run{border-radius:0;border-width:0 0 0 2px;border-color:var(--ink)}
+[data-look="s"] .panel,[data-look="s"] .run,[data-look="s"] .btn,[data-look="s"] .seggroup,[data-look="s"] .ghost-btn,[data-look="s"] .tag,[data-look="s"] .screen,[data-look="s"] .chip,[data-look="s"] .pill,[data-look="s"] .ib,[data-look="s"] .seg,[data-look="s"] .dv button,[data-look="s"] .legend .hol{border-radius:0}
+[data-look="s"] .top{border-bottom:2px solid var(--ink);padding-bottom:12px}
+[data-look="s"] .title{max-width:790px}
+[data-look="s"] .title h1{font-size:30px;letter-spacing:0;text-wrap:nowrap}
+[data-look="s"] .top-right{flex-direction:column;align-items:flex-end;gap:8px}
+[data-look="s"] .run div{padding:5px 11px 6px}
+[data-look="s"] .title h1 em{font-weight:500}
+[data-look="s"] .title p{font:400 16px/1.3 var(--font-display)}
+[data-look="s"] .title p.meta{font:500 10.5px/1.4 var(--font-mono);letter-spacing:.03em;text-transform:uppercase;color:var(--muted)}
+[data-look="s"] .run{border:1.5px solid var(--ink)}
+[data-look="s"] .run div{border-left-width:1.5px}
+[data-look="s"] .run dt,[data-look="s"] thead th,[data-look="s"] .tp-lab{letter-spacing:.05em;font-weight:500;color:var(--ink)}
+[data-look="s"] .run dd{font:500 16px/1 var(--font-display)}
+[data-look="s"] .btn,[data-look="s"] .dv button{border:1.5px solid var(--ink);font:500 10.5px/1 var(--font-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink)}
+[data-look="s"] .seggroup{border:1.5px solid var(--ink)}
+[data-look="s"] .seggroup .btn{border:0;border-left:1.5px solid var(--ink)}
+[data-look="s"] .seggroup .btn:first-child{border-left:0}
+[data-look="s"] .btn[aria-pressed="true"],[data-look="s"] .btn.play{background:var(--ink);color:#fff}
+[data-look="s"] .btn:hover{background:var(--ink);color:#fff}
+[data-look="s"] .tag{border:1.5px solid var(--ink);color:var(--ink);letter-spacing:.05em;text-transform:uppercase}
+[data-look="s"] .panel-head h2{font-size:22px}
+[data-look="s"] .panel-head{gap:5px 6px;min-height:44px}
+[data-look="s"] .panel-head .btn,[data-look="s"] .panel-head .ghost-btn{height:24px;padding:0 7px;border:1.5px solid var(--ink);font:500 9.5px/1 var(--font-mono);letter-spacing:.03em;text-transform:uppercase;color:var(--ink)}
+[data-look="s"] .panel-head .ghost-btn:hover{background:var(--ink);color:#fff}
+[data-look="s"] .panel-head .tag{font-size:9.5px;letter-spacing:.03em}
+[data-look="s"] .tp .btn{padding:0 7px;letter-spacing:.02em}
+[data-look="s"] .screen{outline:1.5px solid var(--ink)}
+[data-look="s"] .chip{background:#000;backdrop-filter:none}
+[data-look="s"] .cap{background:linear-gradient(to top,rgba(0,0,0,.9),rgba(0,0,0,.6) 55%,rgba(0,0,0,0))}
+[data-look="s"] .cap-n{font-weight:500}
+[data-look="s"] tbody td{border-bottom:1px solid var(--ink)}
+[data-look="s"] tbody tr:not(.mir):not(.ghost) td:not(.c-ph){background:transparent}
+[data-look="s"] .nm{font-weight:500;font-size:clamp(15px, calc(var(--row-h) * .62), 23px);line-height:1.12}
+[data-look="s"] td.c-ph{font-weight:500}
+[data-look="s"] .cw{color:var(--ink);letter-spacing:.05em}
+[data-look="s"] .dot{border-radius:50%}
+[data-look="s"] tr.mir td:not(.c-ph){border-top:1.5px dashed var(--ink);border-bottom:1.5px dashed var(--ink)}
+[data-look="s"] tr.mir td.c-ph,[data-look="s"] tr.mir td.c-ct,[data-look="s"] tr.mir td.c-t,[data-look="s"] tr.rep .but{color:var(--muted)}
+[data-look="s"] .dv::before,[data-look="s"] .dv::after{border-top-color:var(--ink)}
+[data-look="s"] tbody tr:hover td:not(.c-ph){filter:none;background:#F2F2F2}
+[data-look="s"] tbody tr.sel td:not(.c-ph){background:transparent}
+/* the step being danced now: selected is inverted */
+[data-look="s"] tbody tr.now{--c2:#fff}
+[data-look="s"] tbody tr.now[data-cert="edited"]{--c:#fff}
+[data-look="s"] tbody tr.now td:not(.c-ph),[data-look="s"] tbody tr.now:hover td:not(.c-ph){background:#000!important;color:#fff;box-shadow:none!important;border-color:#000}
+[data-look="s"] tbody tr.now .nm,[data-look="s"] tbody tr.now .cw,[data-look="s"] tbody tr.now .t-in,[data-look="s"] tbody tr.now .dash,[data-look="s"] tbody tr.now .mi,[data-look="s"] tbody tr.now .but,[data-look="s"] tbody tr.now.mir td.c-ct,[data-look="s"] tbody tr.now.mir td.c-t{color:#fff}
+[data-look="s"] tbody tr.now .vs{border-color:#fff;background:#000;color:#fff}
+[data-look="s"] tbody tr.now .vs[data-v="wrong"]{background:#fff;color:#000}
+[data-look="s"] tbody tr.now .ib{border-color:#fff;color:#fff}
+[data-look="s"] tbody tr.now .ib[aria-pressed="true"]{background:#fff;border-color:#fff;color:#000}
+[data-look="s"] .ib{border:1.5px solid var(--ink);color:var(--ink);width:20px;height:20px}
+[data-look="s"] .ib.ok[aria-pressed="true"],[data-look="s"] .ib.half[aria-pressed="true"],[data-look="s"] .ib.rm[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+[data-look="s"] .t-in,[data-look="s"] .nm[contenteditable]{text-decoration-color:var(--muted)}
+[data-look="s"] .lane.y .seg{opacity:1}
+[data-look="s"] .legend b,[data-look="s"] .score b{color:var(--ink)}
+[data-look="s"] .foot{border-top:1.5px solid var(--ink);padding-top:8px}
+
+/* ---- Look C: vector. Lines on black, one typeface, after the early line-drawing displays. ---- */
+[data-look="c"] .title h1{font-size:21px;letter-spacing:0;font-weight:500}
+[data-look="c"] .title h1 em{font-weight:500}
+[data-look="c"] .panel,[data-look="c"] .run,[data-look="c"] .btn,[data-look="c"] .seggroup,[data-look="c"] .ghost-btn,[data-look="c"] .tag,[data-look="c"] .screen{border-radius:0}
+[data-look="c"] .screen{outline:1px solid var(--line)}
+[data-look="c"] .panel-head h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em}
+[data-look="c"] .pill{background:transparent;border-radius:0;box-shadow:inset 0 0 0 1px var(--c)}
+[data-look="c"] .nm{color:var(--c);font-size:clamp(13.5px, calc(var(--row-h) * .46), 17px);font-style:normal}
+[data-look="c"] tr.mir .pill{box-shadow:none}
+[data-look="c"] tr.mir .nm{color:color-mix(in srgb,var(--c) 70%,var(--muted))}
+[data-look="c"] tr.band .nm{color:var(--ink)}
+[data-look="c"] td.c-ph{font-size:clamp(13px, calc(var(--row-h) * .44), 16px)}
+[data-look="c"] .cap-n{font-style:normal;font-size:clamp(18px,6.4cqw,26px)}
+[data-look="c"] .ib.ok[aria-pressed="true"],[data-look="c"] .ib.half[aria-pressed="true"],[data-look="c"] .ib.rm[aria-pressed="true"]{color:#000}
+
+@media (max-width: 900px){
+  html,body{height:auto}
+  .app{height:auto;display:flex;flex-direction:column;padding:14px 16px 20px}
+  .work{container-type:normal;display:flex;flex-direction:column}
+  .stage{width:100%}
+  .screen{flex:none;aspect-ratio:9/16;height:min(62svh, calc((100vw - 32px) * 16 / 9));width:auto;margin-inline:auto;max-width:100%}
+  .tabs{display:flex}
+  .tabs .btn{flex:1;justify-content:center;height:34px}
+  .work[data-tab="model"] #panel-yours,.work[data-tab="yours"] #panel-model{display:none}
+  .scroll{overflow:visible}
+  .panel{overflow:visible;grid-template-rows:auto auto}
+  tbody td{padding:0 3px}
+  thead th{font-size:8.5px;letter-spacing:0;padding-left:3px;padding-right:0}
+  th.c-ph,td.c-ph{width:44px;padding-left:10px}
+  th.c-ct,td.c-ct{width:38px}
+  th.c-t,td.c-t{width:92px}
+  th.c-act,td.c-act{width:72px;padding-right:6px}
+  td.c-t,td.c-ct{font-size:11px}
+  .ib{width:20px;height:20px}
+  .act{gap:2px}
+  .nm{font-size:15px}
+  .pill{padding:2px 9px 2px 7px;gap:6px}
+  .eq,.cw{display:none!important}
+  .dv span i{display:none}
+  thead th{top:0}
+  :root{--row-h:34px}
+  .top-right{width:100%}
+  .run{width:100%;display:grid;grid-template-columns:1fr 1fr}
+  .run div:nth-child(3){border-left:0}
+  .run div:nth-child(n+3){border-top:1px solid var(--line)}
+  .run dd{white-space:normal}
+}
+@media (prefers-reduced-motion: no-preference){
+  tbody td{transition:background-color .12s}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="title">
+      <h1>One of the best LLMs attempting ballet step identification</h1>
+      <p><b>Fable 5.2</b> looks at stills from the video and writes down each step (<em>pas</em>), when it starts and ends, and how sure it is. It cannot hear, so the counts come from beats measured in the music by program. Table 1 is its first answer, locked. Table 2 is the human check.</p>
+      <p class="meta">Patricia Zhou · allegro enchaînement · 20.30 s at 30 fps · I 1 means phrase I, count 1 · 8 counts make a phrase</p>
+    </div>
+    <div class="top-right">
+      <dl class="run" aria-label="Run record">
+        <div><dt>Model</dt><dd id="runModel">Fable 5.2</dd></div>
+        <div><dt>Effort</dt><dd id="runEffort">high</dd></div>
+        <div><dt>Sees</dt><dd id="runInput">609 stills, no sound</dd></div>
+        <div><dt>Pass</dt><dd id="runPass">first · locked 8 Dec 2026</dd></div>
+      </dl>
+      <div class="seggroup" id="looks" aria-label="Look of the page">
+        <button class="btn" type="button" data-look="s" aria-pressed="true">Slide</button>
+        <button class="btn" type="button" data-look="a" aria-pressed="false">A · Pills</button>
+        <button class="btn" type="button" data-look="b" aria-pressed="false">B · Bands</button>
+        <button class="btn" type="button" data-look="c" aria-pressed="false">C · Vector</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="work" id="work" data-tab="model">
+
+    <section class="stage" aria-label="Video">
+      <div class="screen" id="screen">
+        <video id="vid" src="video.mp4" poster="poster.jpg" playsinline preload="auto"></video>
+        <div class="ov ov-tl">
+          <span class="chip" id="ovModel">identified by Fable 5.2 (high)</span>
+          <span class="chip sample" id="ovSample" hidden>sample labels</span>
+        </div>
+        <div class="ov ov-tr"><span class="chip" id="ovTime">00.00 s<br>f000</span></div>
+        <div class="ov cap empty" id="cap">
+          <div class="stamp" id="capStamp" hidden></div>
+          <div class="cap-in">
+            <div class="cap-k"><b id="capKey"></b><span id="capCert"></span></div>
+            <div class="cap-n" id="capName"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tl" id="tl" role="slider" tabindex="0" aria-label="Timeline" aria-valuemin="0" aria-valuemax="20.3" aria-valuenow="0">
+        <div id="tlPh"></div>
+        <div class="lane m" id="laneM" title="Model"></div>
+        <div class="lane y" id="laneY" title="Human check"></div>
+        <div class="head" id="head"></div>
+      </div>
+
+      <div class="tp">
+        <div class="tp-row">
+          <button class="btn play" id="playBtn" type="button">Play</button>
+          <div class="seggroup" aria-label="Step one frame">
+            <button class="btn mono" id="backBtn" type="button" title="Back one frame (←)">−1f</button>
+            <button class="btn mono" id="fwdBtn" type="button" title="Forward one frame (→)">+1f</button>
+          </div>
+          <div class="seggroup" id="rates" aria-label="Playback speed">
+            <button class="btn mono" type="button" data-rate="0.25" aria-pressed="false">¼×</button>
+            <button class="btn mono" type="button" data-rate="0.5" aria-pressed="false">½×</button>
+            <button class="btn mono" type="button" data-rate="1" aria-pressed="true">1×</button>
+          </div>
+          <span class="grow"></span>
+          <button class="btn" id="loopBtn" type="button" aria-pressed="false" title="Repeat the selected pas">Loop pas</button>
+        </div>
+        <div class="tp-row">
+          <span class="tp-lab">Labels</span>
+          <div class="seggroup" id="srcs" aria-label="Labels shown on the video">
+            <button class="btn" type="button" data-src="model" aria-pressed="true">Model</button>
+            <button class="btn" type="button" data-src="yours" aria-pressed="false">Human</button>
+          </div>
+          <span class="grow"></span>
+          <div class="seggroup" aria-label="Set the selected row's time from the playhead">
+            <button class="btn" id="inBtn" type="button" title="Set the selected row's start to the playhead (I)">Set start</button>
+            <button class="btn" id="outBtn" type="button" title="Set the selected row's end to the playhead (O)">Set end</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="tabs seggroup" id="tabs" aria-label="Table shown">
+        <button class="btn" type="button" data-tab="model" aria-pressed="true">1 · Model</button>
+        <button class="btn" type="button" data-tab="yours" aria-pressed="false">2 · Human check</button>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-model" aria-label="What the model identified, locked">
+      <div class="panel-head">
+        <h2><small>1</small>What the model identified</h2>
+        <span class="tag model" id="tagModel">Fable 5.2 (high)</span>
+        <span class="tag" title="This table cannot be edited">
+          <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="1.6" y="4.4" width="6.8" height="4.6" rx="1"/><path d="M3.2 4.4V3a1.8 1.8 0 0 1 3.6 0v1.4"/></svg>
+          locked
+        </span>
+        <span class="tag sample" id="tagSample" hidden>sample rows · not parsed yet</span>
+        <span class="grow"></span>
+        <button class="ghost-btn" id="copyM" type="button" title="Copy this table as text">Copy</button>
+      </div>
+      <div class="scroll" id="scM">
+        <table>
+          <thead><tr><th class="c-ph">Phrase</th><th class="c-ct">Count</th><th class="c-pas">Pas</th><th class="c-t">Time, s</th></tr></thead>
+          <tbody id="tbM"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-yours" aria-label="Human check, editable">
+      <div class="panel-head">
+        <h2><small>2</small>Human check</h2>
+        <span class="tag edit">pas + time editable</span>
+        <span class="save" id="saveState"></span>
+        <span class="grow"></span>
+        <button class="ghost-btn" id="addBtn" type="button" title="Add a pas the model missed, after the selected row">Add missed pas</button>
+        <button class="ghost-btn" id="copyY" type="button" title="Copy this table as text">Copy</button>
+        <button class="ghost-btn" id="resetBtn" type="button">Reset</button>
+      </div>
+      <div class="scroll" id="scY">
+        <table>
+          <thead><tr><th class="c-ph">Phrase</th><th class="c-ct">Count</th><th class="c-pas">Pas</th><th class="c-t">Time, s</th><th class="c-act" title="✓ right, ½ half right, ✕ wrong. A corrected name with no mark counts as half right">Check</th></tr></thead>
+          <tbody id="tbY"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="foot">
+    <div class="legend-row"><div class="legend" id="legend"></div><button class="btn short-btn" id="shortBtn" type="button" aria-pressed="false" title="Draw a repeat inside a phrase as one line: same as the counts it repeats, plus what differs">↻ Shorten repeats</button></div>
+    <div class="score" id="score"></div>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------- the run: what the locked table shows ---------- */
+const FPS = 30, DUR = 20.3, TOL = 0.10;
+const RUN = { id: "pass-1", sample: false, model: "Fable 5.2", effort: "high", locked: "2026-12-08" };
+
+/* First pass, run once and locked. Read from 609 stills (30 fps); the model never saw motion or heard sound.
+   Counts follow a beat grid measured from the audio by program: 0.62 s a beat, count 1 at 0.90 s.
+   A row runs from the end of the pas before it to its own landing or close.
+   [phrase, count, pas, start, end, certainty] */
+const PASS = [
+  [1,"1","pas de chat",0.20,0.83,"hi"],
+  [1,"2","pas de bourrée dessous",0.83,1.43,"hi"],
+  [1,"3–4","échappé sauté à la seconde, landing on one leg",1.43,2.70,"hi"],
+  [1,"5","pas de chat",2.70,3.37,"hi"],
+  [1,"6","pas de bourrée dessous",3.37,3.97,"hi"],
+  [1,"7","échappé sauté à la seconde, landing on one leg",3.97,5.03,"hi"],
+  [1,"8","coupé dessus",5.03,5.37,"mid"],
+  [2,"1","pas de bourrée to sous-sus",5.37,5.93,"lo"],
+  [2,"2","dégagé à la seconde",5.93,6.47,"mid"],
+  [2,"3","tombé, closing fifth",6.47,6.93,"mid"],
+  [2,"4","jeté fermé",6.93,7.73,"mid"],
+  [2,"5","changement",7.73,8.27,"hi"],
+  [2,"6","changement",8.27,8.90,"hi"],
+  [2,"7","changement",8.90,9.53,"hi"],
+  [2,"8","entrechat quatre",9.53,10.17,"mid"]
+];
+const BASE = PASS.map(function(r, i){
+  return { id: "r" + String(i + 1).padStart(2, "0"), phrase: r[0], count: r[1], pas: r[2], start: r[3], end: r[4], cert: r[5] };
+});
+const BASE_BY = Object.fromEntries(BASE.map(function(r){ return [r.id, r]; }));
+
+/* The other side: phrases III and IV repeat I and II mirrored. They are not identified again;
+   each is drawn hollow, the same rows shifted by `offset` seconds. The offset is measured by program:
+   the dancer's outline in the second half matches the first best at 299 frames, with left and right swapped. */
+const MIRROR = { back: { 1: 3, 2: 4 }, offset: 9.97 };
+const OFF = MIRROR.offset;
+const isMir = function(id){ return id.slice(0, 2) === "e:" || id.slice(0, 5) === "band-" || id.slice(0, 4) === "rep-"; };
+
+/* A repeat inside a phrase, found in the human check: I 5–8 is I 1–4 again with a different close.
+   The model still named every count; the shorthand only changes how those rows are drawn, never the data.
+   `rows` are drawn as one hollow line "same as …, but …", where "but" lists the rows whose pas is not in `of`. */
+const REPEAT = [{ phrase: 1, counts: "5–8", ofCounts: "1–4", rows: ["r04", "r05", "r06", "r07"], of: ["r01", "r02", "r03"] }];
+const REP_OF = {}; REPEAT.forEach(function(rp){ rp.rows.forEach(function(id){ REP_OF[id] = rp; }); });
+
+const CERT = { hi: "high certainty", mid: "unsure", lo: "very unsure", edited: "changed by hand" };
+const ROMAN = ["", "I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII"];
+const roman = function(n){ return ROMAN[n] || String(n); };
+const fmt = function(x){ return Number(x).toFixed(2); };
+const $ = function(id){ return document.getElementById(id); };
+function h(tag, props){
+  const el = document.createElement(tag);
+  if (props) for (const k in props){
+    if (k === "class") el.className = props[k];
+    else if (k === "text") el.textContent = props[k];
+    else if (k === "data") for (const d in props.data) el.dataset[d] = props.data[d];
+    else el.setAttribute(k, props[k]);
+  }
+  for (let i = 2; i < arguments.length; i++) if (arguments[i]) el.append(arguments[i]);
+  return el;
+}
+function lsGet(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
+
+/* ---------- corrections: one small record per row ---------- */
+let edits = {};                 // id -> {pas?, start?, end?, ok?, half?, removed? (= marked wrong)} or an added row {added, after, phrase, count, pas, start, end}
+const LS_KEY = "allegro-parse:" + RUN.id + ":edits";
+let store = null;               // db collection once it answers
+const touched = new Set();
+const wq = {};
+
+function loadLocal(){ try { const s = lsGet(LS_KEY); if (s) edits = JSON.parse(s) || {}; } catch (e) {}  if (!Object.keys(edits).length) edits = {"r01": {"ok": true}, "r02": {"pas": "pas de bourrée"}, "r03": {"pas": "3.échappé sauté à la seconde, 4.échappé fermée in coupé derrière"}, "r05": {"ok": true, "pas": "pas de bourrée"}, "r06": {"pas": "échappé sauté à la seconde"}, "r07": {"pas": "échappé fermée in coupé devant"}, "r08": {"ok": true}, "r09": {"pas": "dégagé devant", "removed": true}, "r10": {"pas": "tombé, closing coupé"}, "r11": {"pas": "gargouillade", "removed": true}, "r12": {"ok": true}, "r13": {"ok": true}, "r14": {"ok": true}, "r15": {"ok": true}}; }
+function saveLocal(){ lsSet(LS_KEY, JSON.stringify(edits)); }
+function setSave(s){
+  $("saveState").textContent = s === "synced" ? "saved" : s === "saving" ? "saving…" : s === "local" ? "saved on this device" : "";
+}
+function persist(id){
+  saveLocal(); touched.add(id);
+  if (!store) return;
+  const q = wq[id] || (wq[id] = {});
+  clearTimeout(q.t); q.t = setTimeout(function(){ flush(id); }, 500);
+}
+async function flush(id){
+  const q = wq[id] || (wq[id] = {});
+  if (q.busy){ q.dirty = true; return; }
+  q.busy = true; setSave("saving");
+  try {
+    if (edits[id]) await store.doc(id).set(JSON.parse(JSON.stringify(edits[id])));
+    else await store.doc(id).delete();
+    setSave("synced");
+  } catch (e) { setSave("local"); }
+  q.busy = false;
+  if (q.dirty){ q.dirty = false; flush(id); }
+}
+async function initStore(){
+  let db = null;
+  if (!db){ setSave("local"); return; }
+  try {
+    const col = db.collection("edits-" + RUN.id);
+    const snap = await Promise.race([col.get(), new Promise(function(_, rej){ setTimeout(function(){ rej(new Error("timeout")); }, 10000); })]);
+    const confirmed = !(snap.metadata && snap.metadata.fromCache);
+    const remote = {};
+    snap.docs.forEach(function(d){ if (d.exists) remote[d.id] = JSON.parse(JSON.stringify(d.data())); });
+    const mine = {};
+    if (Object.keys(remote).length){ touched.forEach(function(id){ if (edits[id]) mine[id] = edits[id]; }); edits = Object.assign(remote, mine); }
+    else if (confirmed) { Object.keys(edits).forEach(function(id){ touched.add(id); }); }
+    store = col; saveLocal(); renderAll(); setSave("synced");
+    touched.forEach(function(id){ if (edits[id] || mine[id]) flush(id); });
+  } catch (e) { setSave("local"); }
+}
+
+/* ---------- derived rows ---------- */
+function eff(id){
+  const b = BASE_BY[id], e = edits[id] || {};
+  if (!b) return { id: id, added: true, after: e.after, phrase: e.phrase, count: e.count, pas: e.pas || "", start: e.start, end: e.end, cert: "edited", ed: { pas: true, start: true, end: true } };
+  const ed = { pas: e.pas !== undefined && e.pas !== b.pas, start: e.start !== undefined && e.start !== b.start, end: e.end !== undefined && e.end !== b.end };
+  return { id: id, phrase: b.phrase, count: b.count, cert: b.cert, pas: ed.pas ? e.pas : b.pas, start: ed.start ? e.start : b.start, end: ed.end ? e.end : b.end, ed: ed, ok: !!e.ok,
+    /* the human's verdict on the pas name. A corrected name with no verdict counts as half right: the model was close enough to fix */
+    verdict: e.removed ? "wrong" : e.half ? "half" : e.ok ? "right" : ed.pas ? "half" : null,
+    /* wrong with no corrected name: struck out, as a pas that is not there */
+    removed: !!e.removed && !ed.pas };
+}
+function viewRows(){
+  const added = Object.keys(edits).filter(function(id){ return edits[id] && edits[id].added; }).map(eff).sort(function(a, b){ return a.start - b.start; });
+  const out = [];
+  added.filter(function(a){ return !a.after || !BASE_BY[a.after]; }).forEach(function(a){ out.push(a); });
+  BASE.forEach(function(b){ out.push(eff(b.id)); added.forEach(function(a){ if (a.after === b.id) out.push(a); }); });
+  return out;
+}
+function certY(r){ return (r.added || r.ed.pas) ? "edited" : r.cert; }
+function tidy(id){
+  const e = edits[id], b = BASE_BY[id];
+  if (!e || !b) return;
+  if (e.pas === b.pas) delete e.pas;
+  if (e.start === b.start) delete e.start;
+  if (e.end === b.end) delete e.end;
+  if (!e.ok) delete e.ok;
+  if (!e.half) delete e.half;
+  if (!e.removed) delete e.removed;
+  if (!Object.keys(e).length) delete edits[id];
+}
+function span(rows, phrase){
+  const rs = rows.filter(function(r){ return r.phrase === phrase && !r.removed && isFinite(r.start) && isFinite(r.end); });
+  if (!rs.length) return null;
+  return { start: Math.min.apply(null, rs.map(function(r){ return r.start; })), end: Math.max.apply(null, rs.map(function(r){ return r.end; })) };
+}
+function timeOf(id, fromModel){
+  if (id.slice(0, 4) === "rep-"){
+    const rp = REPEAT.find(function(x){ return "rep-" + x.phrase === id; });
+    const r0 = rp && (fromModel ? BASE_BY[rp.rows[0]] : eff(rp.rows[0]));
+    return r0 && isFinite(r0.start) ? r0 : null;
+  }
+  if (id.slice(0, 5) === "band-"){
+    const p = +id.slice(5), s = Object.keys(MIRROR.back).find(function(k){ return MIRROR.back[k] === p; });
+    const sp = span(fromModel ? BASE : viewRows(), +s);
+    return sp && { start: sp.start + OFF, end: sp.end + OFF };
+  }
+  if (id.slice(0, 2) === "e:"){
+    const r = fromModel && BASE_BY[id.slice(2)] ? BASE_BY[id.slice(2)] : eff(id.slice(2));
+    return isFinite(r.start) ? { start: r.start + OFF, end: r.end + OFF } : null;
+  }
+  const r = fromModel && BASE_BY[id] ? BASE_BY[id] : eff(id);
+  return isFinite(r.start) ? r : null;
+}
+
+/* ---------- tables ---------- */
+let sel = null, src = "model", nowM = null, nowY = null;
+let folded = lsGet("allegro-parse:fold") !== "0";
+let short = lsGet("allegro-parse:short") === "1";      // repeats inside a phrase drawn as one line
+const shortIn = { tbM: {}, tbY: {} };                   // which repeats are folded in which table right now
+const normPas = function(x){ return String(x || "").toLowerCase().replace(/\d+\s*[.:]\s*/g, " ").replace(/[^a-zà-ÿ]+/g, " ").trim(); };
+/* what a repeat looks like in one table: null when the rows no longer repeat */
+function repInfo(rp, rows){
+  const by = {}; rows.forEach(function(r){ by[r.id] = r; });
+  const mine = rp.rows.map(function(id){ return by[id]; }), src = rp.of.map(function(id){ return by[id]; });
+  if (mine.some(function(r){ return !r || r.removed; }) || src.some(function(r){ return !r; })) return null;
+  const pool = " " + src.map(function(r){ return normPas(r.pas); }).join(" | ") + " ";
+  const diff = mine.filter(function(r){ const n = normPas(r.pas); return !n || pool.indexOf(n) < 0; });
+  if (diff.length > mine.length / 2) return null;
+  return { start: mine[0].start, end: mine[mine.length - 1].end, diff: diff,
+    text: "same as " + roman(rp.phrase) + " " + rp.ofCounts, but: diff.map(function(r){ return r.count + ": " + r.pas; }).join(" · ") };
+}
+function repRow(rp, info, forY, first){
+  const tr = h("tr", { class: "mir band rep" + (first ? " ph-start" : ""), data: { id: "rep-" + rp.phrase } },
+    h("td", { class: "c-ph", text: roman(rp.phrase) }),
+    h("td", { class: "c-ct", text: rp.counts }),
+    h("td", { class: "c-pas" }, h("div", { class: "pc" }, h("span", { class: "pill" }, h("span", { class: "mi", text: "↻" }),
+      h("span", { class: "nm" }, document.createTextNode(info.text), info.but ? h("span", { class: "but", text: " but " + info.but }) : null)))),
+    h("td", { class: "c-t", text: fmt(info.start) + "–" + fmt(info.end) }));
+  if (forY) tr.append(h("td", { class: "c-act" }));
+  return tr;
+}
+const shown = function(tb, id){ const rp = REP_OF[id]; return rp && shortIn[tb][rp.phrase] ? "rep-" + rp.phrase : id; };
+
+function pasCell(nameEl, cert, extra){
+  return h("td", { class: "c-pas" }, h("div", { class: "pc" },
+    h("span", { class: "pill" }, h("i", { class: "dot" }), nameEl), extra || null,
+    cert && CERT[cert] ? h("span", { class: "cw", text: cert === "hi" ? "sure" : CERT[cert] }) : null));
+}
+const STAMP = { wrong: "wrong", half: "meh" };
+function rowM(b, first){
+  const v = eff(b.id).verdict, st = STAMP[v] ? h("span", { class: "vs", data: { v: v }, title: "Human check: " + STAMP[v], text: STAMP[v] }) : null;
+  const tr = h("tr", { class: first ? "ph-start" : "", data: { id: b.id, cert: b.cert } },
+    h("td", { class: "c-ph", text: roman(b.phrase) }),
+    h("td", { class: "c-ct", text: b.count }),
+    pasCell(h("span", { class: "nm", text: b.pas }), b.cert, st),
+    h("td", { class: "c-t", text: fmt(b.start) + "–" + fmt(b.end) }));
+  if (st) tr.dataset.v = v;
+  return tr;
+}
+function ed(id, field, cls, text, ph, mode){
+  return h("span", { id: field + "-" + id, class: cls, contenteditable: "plaintext-only", role: "textbox", spellcheck: "false", inputmode: mode || "text", "aria-label": ph, data: { ph: ph, field: field, id: id }, text: text });
+}
+function rowY(r, first){
+  const tr = h("tr", { class: (first ? "ph-start " : "") + (r.added ? "added " : "") + (r.removed ? "removed" : ""), data: { id: r.id, cert: certY(r) } });
+  if (r.added){
+    tr.append(h("td", { class: "c-ph" }, ed(r.id, "phrase", "lab-in edited", roman(r.phrase), "I")),
+              h("td", { class: "c-ct" }, ed(r.id, "count", "lab-in edited", r.count, "1")));
+  } else {
+    tr.append(h("td", { class: "c-ph", text: roman(r.phrase) }), h("td", { class: "c-ct", text: r.count }));
+  }
+  tr.append(
+    pasCell(ed(r.id, "pas", "nm", r.pas, "pas name"), r.removed ? null : certY(r)),
+    h("td", { class: "c-t" },
+      ed(r.id, "start", "t-in" + (r.ed.start ? " edited" : ""), fmt(r.start), "start", "decimal"),
+      h("span", { class: "dash", text: "–" }),
+      ed(r.id, "end", "t-in" + (r.ed.end ? " edited" : ""), fmt(r.end), "end", "decimal")),
+    h("td", { class: "c-act" }, h("span", { class: "act" },
+      r.added ? null : h("button", { class: "ib ok", type: "button", "aria-pressed": String(r.verdict === "right"), title: "Right: the model named this pas correctly", "aria-label": "Mark row as right", data: { act: "ok" }, text: "✓" }),
+      r.added ? null : h("button", { class: "ib half", type: "button", "aria-pressed": String(r.verdict === "half"), title: "Half right: close, but a detail is wrong or missing. Type the right pas in the row", "aria-label": "Mark row as half right", data: { act: "half" }, text: "½" }),
+      h("button", { class: "ib rm", type: "button", "aria-pressed": String(r.added ? false : r.verdict === "wrong"), title: r.added ? "Delete this added row" : "Wrong: type the right pas in the row, or leave the name to strike the row out", "aria-label": r.added ? "Delete added row" : "Mark row as wrong", data: { act: "rm" }, text: "✕" }))));
+  return tr;
+}
+/* the hollow half: III–IV */
+function mirrorRows(rows, forY){
+  const out = [], cols = forY ? 5 : 4;
+  const dv = h("div", { class: "dv" }, h("span", null, document.createTextNode("⇄ other side "), h("i", { text: "· III–IV repeat I–II, not identified again" })),
+    h("button", { type: "button", data: { act: "fold" }, text: folded ? "Show every count" : "Fold" }));
+  out.push(h("tr", { class: "mir divider" }, h("td", { colspan: String(cols) }, dv)));
+  if (folded){
+    Object.keys(MIRROR.back).forEach(function(k){
+      const s = +k, p = MIRROR.back[k], sp = span(forY ? rows : BASE, s); if (!sp) return;
+      const tr = h("tr", { class: "mir band ph-start", data: { id: "band-" + p } },
+        h("td", { class: "c-ph", text: roman(p) }),
+        h("td", { class: "c-ct", text: "1–8" }),
+        h("td", { class: "c-pas" }, h("div", { class: "pc" }, h("span", { class: "pill" }, h("span", { class: "mi", text: "⇄" }), h("span", { class: "nm", text: "same as " + roman(s) + ", other side" })))),
+        h("td", { class: "c-t", text: fmt(sp.start + OFF) + "–" + fmt(sp.end + OFF) }));
+      if (forY) tr.append(h("td", { class: "c-act" }));
+      out.push(tr);
+    });
+    return out;
+  }
+  let lastPh = null;
+  rows.forEach(function(r){
+    const p = MIRROR.back[r.phrase]; if (!p) return;
+    const first = p !== lastPh; lastPh = p;
+    if (!forY && r.added){ out.push(h("tr", { class: "mir ghost" + (first ? " ph-start" : ""), data: { id: "e:" + r.id } }, h("td", { colspan: "4", class: "c-ph", text: "not in the first pass" }))); return; }
+    const v = forY ? r : BASE_BY[r.id];
+    const tr = h("tr", { class: "mir echo" + (first ? " ph-start" : "") + (forY && r.removed ? " removed" : ""), data: { id: "e:" + r.id, cert: forY ? certY(r) : v.cert } },
+      h("td", { class: "c-ph", text: roman(p) }),
+      h("td", { class: "c-ct", text: v.count }),
+      pasCell(h("span", { class: "nm", text: v.pas || "…" }), null, h("span", { class: "eq", text: "= " + roman(v.phrase) + " " + v.count })),
+      h("td", { class: "c-t", text: isFinite(v.start) ? fmt(v.start + OFF) + "–" + fmt(v.end + OFF) : "" }));
+    if (forY) tr.append(h("td", { class: "c-act" }));
+    out.push(tr);
+  });
+  return out;
+}
+function renderMirror(){
+  const rows = viewRows();
+  [["tbM", false], ["tbY", true]].forEach(function(t){
+    const tb = $(t[0]);
+    tb.querySelectorAll("tr.mir:not(.rep)").forEach(function(tr){ tr.remove(); });
+    mirrorRows(rows, t[1]).forEach(function(tr){ tb.append(tr); });
+  });
+  nowM = nowY = null; markSel(); fitRows();
+}
+function renderTables(){
+  const rows = viewRows(), fm = document.createDocumentFragment(), fy = document.createDocumentFragment();
+  const infoM = {}, infoY = {}, doneM = {}, doneY = {};
+  shortIn.tbM = {}; shortIn.tbY = {};
+  if (short) REPEAT.forEach(function(rp){
+    infoM[rp.phrase] = repInfo(rp, BASE); infoY[rp.phrase] = repInfo(rp, rows);
+    shortIn.tbM[rp.phrase] = !!infoM[rp.phrase]; shortIn.tbY[rp.phrase] = !!infoY[rp.phrase];
+  });
+  let lastM = null, lastY = null;
+  rows.forEach(function(r){
+    const rp = REP_OF[r.id] || (r.added && REP_OF[r.after]) || null;
+    if (rp && shortIn.tbM[rp.phrase]){ if (!doneM[rp.phrase]){ doneM[rp.phrase] = 1; fm.append(repRow(rp, infoM[rp.phrase], false, r.phrase !== lastM)); lastM = r.phrase; } }
+    else {
+      const first = r.phrase !== lastM; lastM = r.phrase;
+      if (r.added) fm.append(h("tr", { class: "ghost" + (first ? " ph-start" : ""), data: { id: r.id } }, h("td", { colspan: "4", class: "c-ph", text: "not in the first pass" })));
+      else fm.append(rowM(BASE_BY[r.id], first));
+    }
+    if (rp && shortIn.tbY[rp.phrase]){ if (!doneY[rp.phrase]){ doneY[rp.phrase] = 1; fy.append(repRow(rp, infoY[rp.phrase], true, r.phrase !== lastY)); lastY = r.phrase; } }
+    else { fy.append(rowY(r, r.phrase !== lastY)); lastY = r.phrase; }
+  });
+  $("tbM").replaceChildren(fm); $("tbY").replaceChildren(fy);
+  $("shortBtn").textContent = short ? "↻ Show every count" : "↻ Shorten repeats";
+  $("shortBtn").setAttribute("aria-pressed", String(short));
+  renderMirror();
+}
+function fitRows(){
+  const sc = $("scM"); if (!sc || getComputedStyle($("work")).display !== "grid") { document.documentElement.style.removeProperty("--row-h"); return; }
+  const n = ($("tbY").children.length || 1) + 0.2, head = sc.querySelector("thead").offsetHeight;
+  let hgt = Math.max(23, Math.min(44, Math.floor((sc.clientHeight - head - 2) / n)));
+  const set = function(){ document.documentElement.style.setProperty("--row-h", hgt + "px"); };
+  const over = function(){ return ["scM", "scY"].some(function(id){ const e = $(id); return e && e.scrollHeight > e.clientHeight + 1; }); };
+  set();
+  /* long pas names wrap onto a second line; give the height back by tightening every row */
+  while (hgt > 19 && over()){ hgt--; set(); }
+}
+function markSel(){
+  document.querySelectorAll("tbody tr.sel").forEach(function(tr){ tr.classList.remove("sel"); });
+  if (!sel) return;
+  document.querySelectorAll('tbody tr[data-id="' + sel + '"]').forEach(function(tr){ tr.classList.add("sel"); });
+}
+function rowIn(tb, id){ return id ? $(tb).querySelector('tr[data-id="' + id + '"]') : null; }
+function refreshRow(id){
+  const oldM = rowIn("tbM", id);
+  if (oldM && BASE_BY[id]){ const m = rowM(BASE_BY[id], oldM.classList.contains("ph-start")); if (oldM.classList.contains("now")) m.classList.add("now"); oldM.replaceWith(m); if (id === sel) m.classList.add("sel"); }
+  const old = rowIn("tbY", id); if (!old) return;
+  const r = eff(id), first = old.classList.contains("ph-start");
+  const active = document.activeElement && old.contains(document.activeElement) ? document.activeElement.id : null;
+  const fresh = rowY(r, first); old.replaceWith(fresh);
+  if (id === sel) fresh.classList.add("sel");
+  if (active && $(active)) $(active).focus();
+  if (short) REPEAT.forEach(function(rp){
+    const tr = rowIn("tbY", "rep-" + rp.phrase), info = repInfo(rp, viewRows());
+    if (tr && info) tr.replaceWith(repRow(rp, info, true, tr.classList.contains("ph-start")));
+    else if (!!tr !== !!info) { renderTables(); }
+  });
+  renderMirror();
+}
+
+/* ---------- timeline, legend, score ---------- */
+function pct(t){ return (Math.max(0, Math.min(DUR, t)) / DUR * 100).toFixed(3) + "%"; }
+function seg(start, end, cls){ const s = h("div", { class: "seg " + cls }); s.style.left = pct(start); s.style.width = "calc(" + pct(Math.max(0.03, end - start)) + " - 1.5px)"; return s; }
+function renderTimeline(){
+  const ph = document.createDocumentFragment(); let last = null;
+  const label = function(p, t){ const m = h("span", { class: "tl-ph", text: roman(p) }); m.style.left = pct(t); ph.append(m); };
+  BASE.forEach(function(b){ if (b.phrase !== last){ last = b.phrase; label(b.phrase, b.start); } });
+  Object.keys(MIRROR.back).forEach(function(k){ const sp = span(BASE, +k); if (sp) label(MIRROR.back[k], sp.start + OFF); });
+  $("tlPh").replaceChildren(ph);
+  const m = BASE.map(function(b){ return seg(b.start, b.end, b.cert); });
+  BASE.forEach(function(b){ if (MIRROR.back[b.phrase]) m.push(seg(b.start + OFF, b.end + OFF, b.cert + " echo")); });
+  $("laneM").replaceChildren.apply($("laneM"), m);
+  const y = [], vr = viewRows();
+  vr.forEach(function(r){
+    if (!isFinite(r.start)) return;
+    const changed = r.added || r.ed.pas || r.ed.start || r.ed.end;
+    y.push(seg(r.start, r.end, r.removed ? "rm" : changed ? "edited" : r.cert + (r.ok ? " okd" : "")));
+    if (MIRROR.back[r.phrase] && !r.removed) y.push(seg(r.start + OFF, r.end + OFF, (changed ? "edited" : r.cert) + " echo"));
+  });
+  $("laneY").replaceChildren.apply($("laneY"), y);
+}
+function renderLegend(){
+  const n = { hi: 0, mid: 0, lo: 0 }; BASE.forEach(function(b){ n[b.cert]++; });
+  const item = function(c, label, count){ return h("span", { class: c }, h("i", { class: "dot" }), document.createTextNode(label + " "), count === null ? null : h("b", { text: String(count) })); };
+  $("legend").replaceChildren(h("span", { class: "lg-t", text: "How sure the model is:" }),
+    item("hi", "high certainty", n.hi), item("mid", "unsure", n.mid), item("lo", "very unsure", n.lo), item("edited", "changed by hand", null),
+    h("span", null, h("i", { class: "hol" }), document.createTextNode("hollow = a repeat")));
+}
+function renderScore(){
+  let reviewed = 0, right = 0, half = 0, wrong = 0, timeOk = 0, timed = 0, missed = 0;
+  Object.keys(edits).forEach(function(id){ if (edits[id] && edits[id].added) missed++; });
+  BASE.forEach(function(b){
+    const r = eff(b.id);
+    if (!(r.verdict || r.ed.start || r.ed.end)) return;
+    reviewed++;
+    if (r.verdict === "wrong") wrong++; else if (r.verdict === "half") half++; else right++;
+    if (r.removed) return;
+    timed++;
+    if (Math.abs(r.start - b.start) <= TOL + 1e-9 && Math.abs(r.end - b.end) <= TOL + 1e-9) timeOk++;
+  });
+  const part = function(label, val){ return h("span", null, document.createTextNode(label + " "), h("b", { text: val })); };
+  const kids = [part("checked", reviewed + "/" + BASE.length)];
+  if (!reviewed && !missed) kids.push(h("span", { text: "mark each row ✓ right, ½ half right or ✕ wrong, and type the right pas where it differs" }));
+  else {
+    const pts = right + half / 2;
+    kids.push(part("pas score", String(pts) + "/" + reviewed + (reviewed ? " · " + Math.round(pts / reviewed * 100) + "%" : "")));
+    kids.push(part("✓ right", String(right)));
+    kids.push(part("½ half", String(half)));
+    kids.push(part("✕ wrong", String(wrong)));
+    kids.push(part("timing within ±" + TOL.toFixed(2) + " s", timeOk + "/" + timed));
+    kids.push(part("missed", String(missed)));
+  }
+  $("score").replaceChildren.apply($("score"), kids);
+}
+function renderAll(){ renderTables(); renderTimeline(); renderLegend(); renderScore(); paint(vid.currentTime || 0); }
+
+/* ---------- video ---------- */
+const vid = $("vid");
+let loop = false, raf = 0;
+
+function findAt(rows, t){ for (let i = 0; i < rows.length; i++){ const r = rows[i]; if (!r.removed && t >= r.start && t < r.end) return r; } return null; }
+function current(rows, t){
+  const r = findAt(rows, t); if (r) return { row: r, id: r.id, phrase: r.phrase, echo: false };
+  const e = findAt(rows, t - OFF);
+  if (e && MIRROR.back[e.phrase]) return { row: e, id: folded ? "band-" + MIRROR.back[e.phrase] : "e:" + e.id, phrase: MIRROR.back[e.phrase], echo: true };
+  return null;
+}
+function setNow(tb, prev, id){
+  if (prev === id) return prev;
+  const a = rowIn(tb, prev), b = rowIn(tb, id);
+  if (a) a.classList.remove("now");
+  if (b){ b.classList.add("now"); if (!vid.paused) keepVisible(b); }
+  return id;
+}
+function keepVisible(tr){
+  const sc = tr.closest(".scroll"); if (!sc || sc.scrollHeight <= sc.clientHeight + 1) return;
+  const top = tr.offsetTop - 34, bot = tr.offsetTop + tr.offsetHeight;
+  if (top < sc.scrollTop) sc.scrollTop = top; else if (bot > sc.scrollTop + sc.clientHeight) sc.scrollTop = bot - sc.clientHeight + 8;
+}
+function paint(t){
+  $("head").style.left = pct(t);
+  $("tl").setAttribute("aria-valuenow", t.toFixed(2));
+  $("ovTime").replaceChildren(t.toFixed(2).padStart(5, "0") + " s", document.createElement("br"), "f" + String(Math.min(608, Math.round(t * FPS))).padStart(3, "0"));
+  const m = current(BASE, t), y = current(viewRows(), t);
+  nowM = setNow("tbM", nowM, m ? shown("tbM", m.id) : null);
+  nowY = setNow("tbY", nowY, y ? shown("tbY", y.id) : null);
+  const c = src === "model" ? m : y, cap = $("cap");
+  const stamp = $("capStamp"), v = c && src === "model" && BASE_BY[c.row.id] ? eff(c.row.id).verdict : null;
+  stamp.hidden = !STAMP[v]; stamp.dataset.v = v || ""; stamp.textContent = STAMP[v] || ""; cap.classList.toggle("struck", !!STAMP[v]);
+  if (!c){ cap.classList.add("empty"); cap.dataset.cert = ""; cap.dataset.echo = ""; $("capKey").textContent = ""; $("capCert").textContent = ""; $("capName").textContent = "no pas labelled here"; return; }
+  const r = c.row, cert = src === "model" ? r.cert : certY(r);
+  cap.classList.remove("empty"); cap.dataset.cert = cert; cap.dataset.echo = c.echo ? "1" : "";
+  $("capKey").textContent = roman(c.phrase) + " " + r.count;
+  $("capCert").textContent = c.echo ? "other side · same as " + roman(r.phrase) + " " + r.count : (src === "yours" && r.ok && cert !== "edited" ? "checked by hand" : CERT[cert]);
+  $("capName").textContent = r.pas || "…";
+}
+function tick(){
+  const t = vid.currentTime;
+  if (loop && sel){ const r = timeOf(sel, src === "model"); if (r && (t >= r.end || t < r.start - 0.05)) vid.currentTime = r.start; }
+  paint(vid.currentTime);
+  if (!vid.paused && !vid.ended) raf = requestAnimationFrame(tick);
+}
+function seek(t){ vid.currentTime = Math.max(0, Math.min(DUR - 0.001, t)); paint(vid.currentTime); }
+function toggle(){ if (vid.paused){ const p = vid.play(); if (p && p.catch) p.catch(function(){}); } else vid.pause(); }
+vid.addEventListener("play", function(){ $("playBtn").textContent = "Pause"; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); });
+vid.addEventListener("pause", function(){ $("playBtn").textContent = "Play"; paint(vid.currentTime); });
+vid.addEventListener("ended", function(){ $("playBtn").textContent = "Play"; });
+vid.addEventListener("seeked", function(){ paint(vid.currentTime); });
+vid.addEventListener("timeupdate", function(){ if (vid.paused) paint(vid.currentTime); });
+$("screen").addEventListener("click", toggle);
+$("playBtn").addEventListener("click", toggle);
+$("backBtn").addEventListener("click", function(){ vid.pause(); seek(vid.currentTime - 1 / FPS); });
+$("fwdBtn").addEventListener("click", function(){ vid.pause(); seek(vid.currentTime + 1 / FPS); });
+function press(id, attr, val){ $(id).querySelectorAll("button").forEach(function(x){ x.setAttribute("aria-pressed", String(x.dataset[attr] === val)); }); }
+function group(id, attr, fn){
+  $(id).addEventListener("click", function(ev){
+    const b = ev.target.closest("button"); if (!b) return;
+    press(id, attr, b.dataset[attr]); fn(b.dataset[attr]);
+  });
+}
+group("rates", "rate", function(v){ vid.playbackRate = parseFloat(v); });
+group("srcs", "src", function(v){ src = v; document.documentElement.dataset.src = v; fitRows(); paint(vid.currentTime); });
+group("tabs", "tab", function(v){ $("work").dataset.tab = v; });
+$("loopBtn").addEventListener("click", function(){ loop = !loop; this.setAttribute("aria-pressed", String(loop)); });
+
+(function(){
+  const tl = $("tl"); let drag = false;
+  const at = function(ev){ const r = tl.getBoundingClientRect(); seek((ev.clientX - r.left) / r.width * DUR); };
+  tl.addEventListener("pointerdown", function(ev){ drag = true; tl.setPointerCapture(ev.pointerId); at(ev); });
+  tl.addEventListener("pointermove", function(ev){ if (drag) at(ev); });
+  tl.addEventListener("pointerup", function(){ drag = false; });
+  tl.addEventListener("pointercancel", function(){ drag = false; });
+})();
+
+/* ---------- selecting and editing ---------- */
+function select(id, doSeek, fromModel){
+  sel = id; markSel();
+  if (doSeek){ const r = timeOf(id, fromModel); if (r) seek(r.start + 0.001); }
+}
+function setFold(v){ folded = v; lsSet("allegro-parse:fold", v ? "1" : "0"); if (sel && isMir(sel)) sel = null; renderMirror(); paint(vid.currentTime); }
+$("tbM").addEventListener("click", function(ev){
+  if (ev.target.closest('button[data-act="fold"]')){ setFold(!folded); return; }
+  const tr = ev.target.closest("tr"); if (tr && tr.dataset.id && !tr.classList.contains("ghost")) select(tr.dataset.id, true, true);
+});
+$("tbY").addEventListener("click", function(ev){
+  const btn = ev.target.closest("button");
+  if (btn && btn.dataset.act === "fold"){ setFold(!folded); return; }
+  const tr = ev.target.closest("tr"); if (!tr || !tr.dataset.id) return;
+  const id = tr.dataset.id;
+  if (isMir(id)){ select(id, true, false); return; }
+  if (btn){
+    const e = edits[id] || (edits[id] = {});
+    if (e.added){ delete edits[id]; if (sel === id) sel = null; persist(id); renderAll(); return; }
+    const key = { ok: "ok", half: "half", rm: "removed" }[btn.dataset.act], on = !e[key];
+    e.ok = e.half = e.removed = false; e[key] = on;
+    tidy(id); persist(id); select(id, false); refreshRow(id); renderTimeline(); renderScore(); paint(vid.currentTime);
+    return;
+  }
+  select(id, !ev.target.closest("[contenteditable]"), false);
+});
+$("tbY").addEventListener("focusin", function(ev){ const tr = ev.target.closest("tr"); if (tr && ev.target.isContentEditable) select(tr.dataset.id, false); });
+$("tbY").addEventListener("keydown", function(ev){
+  if (!ev.target.isContentEditable) return;
+  if (ev.key === "Enter"){ ev.preventDefault(); ev.target.blur(); }
+  if (ev.key === "Escape"){ ev.preventDefault(); ev.target.dataset.cancel = "1"; ev.target.blur(); }
+});
+function parseTime(s){ const v = parseFloat(String(s).replace(",", ".").replace(/[^0-9.]/g, "")); return isFinite(v) ? Math.round(Math.max(0, Math.min(DUR, v)) * 100) / 100 : null; }
+function parsePhrase(s){ const u = String(s).trim().toUpperCase(), i = ROMAN.indexOf(u); if (i > 0) return i; const v = parseInt(u, 10); return v > 0 ? v : null; }
+function commit(id, field, raw){
+  const e = edits[id] || (edits[id] = {}), cur = eff(id);
+  if (field === "pas"){ const v = raw.replace(/\s+/g, " ").trim().toLowerCase(); if (v || e.added) e.pas = v; }
+  else if (field === "start" || field === "end"){
+    const v = parseTime(raw); if (v !== null) e[field] = v;
+    const s = e.start !== undefined ? e.start : cur.start, en = e.end !== undefined ? e.end : cur.end;
+    if (field === "start" && s > en) e.end = s;
+    if (field === "end" && en < s) e.start = en;
+  }
+  else if (field === "phrase"){ const v = parsePhrase(raw); if (v) e.phrase = v; }
+  else if (field === "count"){ const v = raw.replace(/\s+/g, "").slice(0, 6); if (v) e.count = v; }
+  tidy(id); persist(id);
+}
+$("tbY").addEventListener("focusout", function(ev){
+  const el = ev.target; if (!el.isContentEditable) return;
+  const id = el.dataset.id, field = el.dataset.field;
+  if (el.dataset.cancel){ delete el.dataset.cancel; } else commit(id, field, el.textContent);
+  const structural = field === "phrase" || (edits[id] && edits[id].added && field === "start");
+  setTimeout(function(){ if (structural) renderTables(); else refreshRow(id); renderTimeline(); renderScore(); paint(vid.currentTime); }, 0);
+});
+function mark(field){
+  if (!sel || isMir(sel)) return;
+  commit(sel, field, String(Math.round(vid.currentTime * 100) / 100));
+  refreshRow(sel); renderTimeline(); renderScore(); paint(vid.currentTime);
+}
+$("inBtn").addEventListener("click", function(){ mark("start"); });
+$("outBtn").addEventListener("click", function(){ mark("end"); });
+$("addBtn").addEventListener("click", function(){
+  const rows = viewRows(), i = sel && !isMir(sel) ? rows.findIndex(function(r){ return r.id === sel; }) : -1;
+  const anchor = i >= 0 ? rows[i] : rows[rows.length - 1], next = rows[i >= 0 ? i + 1 : rows.length];
+  let base = anchor; while (base && base.added) base = rows[rows.indexOf(base) - 1];
+  const start = anchor ? anchor.end : 0, end = Math.min(DUR, next && next.start > start ? next.start : start + 0.3);
+  const id = "a" + Date.now().toString(36);
+  edits[id] = { added: true, after: base ? base.id : "", phrase: anchor ? anchor.phrase : 1, count: "&", pas: "", start: +start.toFixed(2), end: +end.toFixed(2) };
+  persist(id); sel = id; renderAll();
+  const f = $("pas-" + id); if (f) f.focus();
+});
+$("resetBtn").addEventListener("click", function(){
+  if (this.dataset.armed !== "1"){ this.dataset.armed = "1"; this.textContent = "Reset all corrections?"; const b = this; setTimeout(function(){ b.dataset.armed = ""; b.textContent = "Reset"; }, 3000); return; }
+  this.dataset.armed = ""; this.textContent = "Reset";
+  const ids = Object.keys(edits); edits = {}; ids.forEach(persist); sel = null; renderAll();
+});
+function asText(rows){
+  const live = rows.filter(function(r){ return !r.removed; }), lines = [], done = {};
+  live.forEach(function(r){
+    const rp = short && REP_OF[r.id], info = rp && (done[rp.phrase] || (done[rp.phrase] = { i: repInfo(rp, rows) })).i;
+    if (info){ if (!done[rp.phrase].out){ done[rp.phrase].out = 1; lines.push(roman(rp.phrase) + " " + rp.counts + ": " + info.text + (info.but ? ", but " + info.but : "") + " | " + fmt(info.start) + "–" + fmt(info.end) + " s"); } return; }
+    lines.push(roman(r.phrase) + " " + r.count + ": " + r.pas + " | " + fmt(r.start) + "–" + fmt(r.end) + " s");
+  });
+  Object.keys(MIRROR.back).forEach(function(k){ const sp = span(live, +k); if (sp) lines.push(roman(MIRROR.back[k]) + " 1–8: same as " + roman(+k) + ", other side | " + fmt(sp.start + OFF) + "–" + fmt(sp.end + OFF) + " s"); });
+  return lines.join("\n");
+}
+function copy(btn, text){
+  const done = function(msg){ const old = btn.dataset.label || btn.textContent; btn.dataset.label = old; btn.textContent = msg; setTimeout(function(){ btn.textContent = old; }, 1600); };
+  try { navigator.clipboard.writeText(text).then(function(){ done("Copied"); }, function(){ done("Copy was blocked"); }); } catch (e) { done("Copy was blocked"); }
+}
+$("shortBtn").addEventListener("click", function(){ short = !short; lsSet("allegro-parse:short", short ? "1" : "0"); if (sel && (REP_OF[sel] || sel.slice(0, 4) === "rep-")) sel = null; renderTables(); paint(vid.currentTime || 0); });
+$("copyM").addEventListener("click", function(){ copy(this, asText(BASE)); });
+$("copyY").addEventListener("click", function(){ copy(this, asText(viewRows())); });
+
+document.addEventListener("keydown", function(ev){
+  const el = ev.target;
+  if (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  const k = ev.key;
+  if (k === " " && el.tagName !== "BUTTON"){ ev.preventDefault(); toggle(); }
+  else if (k === "ArrowLeft"){ ev.preventDefault(); vid.pause(); seek(vid.currentTime - 1 / FPS); }
+  else if (k === "ArrowRight"){ ev.preventDefault(); vid.pause(); seek(vid.currentTime + 1 / FPS); }
+  else if (k === "ArrowUp" || k === "ArrowDown"){
+    const rows = viewRows(), i = rows.findIndex(function(r){ return r.id === sel; }), j = Math.max(0, Math.min(rows.length - 1, (i < 0 ? 0 : i + (k === "ArrowDown" ? 1 : -1))));
+    ev.preventDefault(); select(rows[j].id, true, false); const tr = rowIn("tbY", rows[j].id); if (tr) keepVisible(tr); const tm = rowIn("tbM", rows[j].id); if (tm) keepVisible(tm);
+  }
+  else if (k === "i" || k === "I") mark("start");
+  else if (k === "o" || k === "O") mark("end");
+});
+
+/* the two tables scroll as one */
+(function(){
+  const a = $("scM"), b = $("scY"); let lock = false;
+  const link = function(x, y){ x.addEventListener("scroll", function(){ if (lock) return; lock = true; y.scrollTop = x.scrollTop; requestAnimationFrame(function(){ lock = false; }); }, { passive: true }); };
+  link(a, b); link(b, a);
+  if (window.ResizeObserver) new ResizeObserver(fitRows).observe($("work")); else window.addEventListener("resize", fitRows);
+})();
+
+/* the four looks, Slide first and the default; the choice is kept in the address (#look-b) and on this device */
+(function(){
+  const root = document.documentElement;
+  const fromHash = function(){ const m = /^#look-([abcs])$/.exec(location.hash); return m ? m[1] : null; };
+  const apply = function(v){ root.dataset.look = v; press("looks", "look", v); fitRows(); };
+  apply(fromHash() || lsGet("allegro-parse:look2") || "s");
+  group("looks", "look", function(v){ apply(v); lsSet("allegro-parse:look2", v); try { history.replaceState(null, "", "#look-" + v); } catch (e) { try { location.hash = "look-" + v; } catch (e2) {} } });
+  window.addEventListener("hashchange", function(){ const v = fromHash(); if (v) apply(v); });
+})();
+
+/* ---------- start ---------- */
+if (RUN.sample){ $("ovSample").hidden = false; $("tagSample").hidden = false; }
+loadLocal();
+renderAll();
+initStore();
+})();
+</script>
+</body>
+</html>

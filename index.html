@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Representing Ballet: final presentation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>:root{--ink:#000;--paper:#fff;--serif:"EB Garamond",Georgia,serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;color:#000;overflow:hidden}
+body{display:flex;flex-direction:column;font-family:var(--serif)}
+button{font:inherit;color:inherit;background:#fff;border:1px solid #000;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid #000;outline-offset:2px}
+a{color:inherit}
+.top{flex:none;height:44px;display:flex;align-items:stretch;justify-content:space-between;border-bottom:1px solid #000;font-family:var(--mono);font-size:12px}
+.top nav{display:flex;overflow-x:auto}
+.top nav button{border:0;border-right:1px solid #000;padding:0 16px;white-space:nowrap}
+.top nav button[aria-current="true"]{background:#000;color:#fff}
+.ctl{display:flex;align-items:center;gap:6px;padding:0 10px;flex:none}
+.ctl button{height:28px;padding:0 10px}
+.ctl button[aria-pressed="true"]{background:#000;color:#fff}
+#count{min-width:56px;text-align:center}
+#fit{flex:1;min-height:0;position:relative;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform-origin:center;background:#fff}
+.slide{position:absolute;inset:0;padding:72px 96px 64px;display:flex;flex-direction:column;overflow:hidden}
+.slide[hidden]{display:none}
+.slide.full{padding:0}
+.k{font-family:var(--mono);font-size:15px;letter-spacing:.12em;text-transform:uppercase}
+h1,h2,h3,p{margin:0}
+h2{font-weight:500;font-size:60px;line-height:1.08;margin-top:28px;text-wrap:balance}
+h3{font-weight:500;font-size:34px;line-height:1.15}
+p,li,td{font-size:28px;line-height:1.35}
+.on{background:#000;color:#fff}
+.note{margin-top:auto;border-top:1px solid #000;padding-top:18px;font-style:italic;font-size:26px}
+/* cover */
+.cover{position:absolute;inset:0}.cover img{width:100%;height:100%;display:block}
+.plate{position:absolute;left:0;bottom:0;width:933.33px;height:600px;background:#000;color:#fff;padding:44px 52px;display:flex;flex-direction:column}
+.plate h1{font-weight:500;font-size:62px;line-height:1.04;margin-top:22px}
+.plate .sub{font-size:27px;font-style:italic;margin-top:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:auto;border-top:1px solid #fff;padding-top:16px;font-family:var(--mono);font-size:14px;line-height:1.4}
+.stats b{display:block;font-family:var(--serif);font-weight:500;font-size:44px;line-height:1}
+.by{font-family:var(--mono);font-size:15px;margin-top:18px}
+/* generic layouts */
+.xl{font-size:92px;line-height:1.02;margin-top:40px;max-width:1300px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);margin-top:auto;border-top:2px solid #000}
+.three>div{padding:24px 28px 0 0}.three>div+div{padding-left:28px;border-left:1px solid #000}
+.three span{font-family:var(--mono);font-size:15px}.three h3{margin:10px 0 12px}
+.three.disc{margin-top:60px;flex:1}.three.disc h3{font-size:44px;margin:18px 0 20px}.three.disc p{font-size:30px}
+.q{font-style:italic;font-weight:400;font-size:64px;max-width:1250px}
+.path{display:grid;grid-template-columns:1fr 80px 1fr;align-items:stretch;margin-top:48px}
+.path>div{border:1px solid #000;padding:24px 28px}.path h3{margin:10px 0}.path .arrow{border:0;display:flex;align-items:center;justify-content:center;font-size:48px;padding:0}
+.vision{margin-top:auto;font-size:34px;line-height:1.3;border-top:2px solid #000;padding-top:22px}
+.cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:40px}.cols3 p{margin-top:10px}
+.cols3.wwh{border-bottom:1px solid #000;padding-bottom:28px;margin-top:24px}
+.rq{margin-top:36px}.rq p{font-size:44px;line-height:1.2;margin-top:10px;max-width:1300px}
+.claim{margin-top:auto;font-size:104px;line-height:1;font-style:italic;font-weight:400}
+.line{display:grid;grid-template-columns:repeat(5,1fr);margin-top:56px;border-top:2px solid #000}
+.line>div{padding:20px 18px 24px;border-right:1px solid #000}.line>div:last-child{border-right:0}
+.line b{font-family:var(--mono);font-weight:500;font-size:18px}.line h3{margin:14px 0 10px;font-size:32px}.line p{font-size:24px}
+.lit{border-collapse:collapse;margin-top:36px;width:100%}.lit td{border-top:1px solid #000;padding:13px 0;font-size:27px}.lit td:first-child{font-family:var(--mono);font-size:19px;width:440px;vertical-align:baseline}.lit tr:last-child td{border-bottom:1px solid #000}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:0;flex:1;margin-top:28px}
+.cols2>div{padding:32px 40px;border:1px solid #000}.cols2>div+div{border-left:0}
+.gap h3{font-size:44px;margin:18px 0 12px}.gap p{font-size:30px}.gap h3+p+h3{margin-top:40px}
+.cols2 ul,.cols2 ol{margin:18px 0 0;padding-left:30px}.cols2 li{margin-bottom:14px;font-size:30px}
+.cols2 .on h2{font-size:54px;margin-top:0}.cols2 .on p{margin-top:28px;font-size:34px;font-style:italic}
+.pipe{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #000;margin:36px 0 56px}
+.pipe>div{padding:28px 26px 34px;border-right:1px solid #000;position:relative}.pipe>div:last-child{border-right:0}
+.pipe span{font-family:var(--mono);font-size:16px;border:1px solid currentColor;border-radius:50%;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center}
+.pipe h3{margin:22px 0 8px;font-size:38px}.pipe p{font-style:italic}
+.bar{height:52px;flex:none;display:flex;align-items:center;gap:18px;padding:0 20px;border-bottom:1px solid #000}
+.bar b{font-weight:500;font-size:26px}.bar .hint{font-style:italic;font-size:21px;flex:1}.bar a{font-family:var(--mono);font-size:13px}
+iframe{border:0;display:block;background:#fff}
+.vid{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#000}.vid video{max-height:100%;max-width:100%;width:100%}
+.shot{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:14px}.shot img{max-height:100%;max-width:100%;border:1px solid #000}
+.res{display:grid;grid-template-columns:480px 1fr;gap:64px;flex:1;margin-top:28px}
+.big b{font-weight:500;font-size:220px;line-height:.9;display:block}.big p{font-family:var(--mono);font-size:19px;margin-top:18px}
+.bars{display:flex;margin-top:28px;border:1px solid #000;height:54px}.bars i{font-style:normal;font-family:var(--mono);font-size:15px;display:flex;align-items:center;padding-left:10px;border-right:1px solid #000;white-space:nowrap;overflow:hidden}
+.bars .r{background:#000;color:#fff}.bars .h{background:repeating-linear-gradient(135deg,#000 0 2px,#fff 2px 9px)}.bars .h{text-shadow:0 0 0 #000}.bars .w{border-right:0}
+.bars .h{color:#000}.bars .h::first-line{background:#fff}
+.res h2{margin-top:0;font-size:52px}.err{border-collapse:collapse;margin-top:32px;width:100%}.err td{border-top:1px solid #000;padding:13px 0;font-size:26px}.err td:first-child{width:46%;font-weight:500}.err tr:last-child td{border-bottom:1px solid #000}
+.r3{display:grid;grid-template-columns:600px 1fr;gap:56px;flex:1;min-height:0;margin-top:20px}
+.r3 .v{border:1px solid #000;display:flex;align-items:center;justify-content:center;overflow:hidden}.r3 video{height:100%;max-width:100%}
+.r3>div:last-child{display:flex;flex-direction:column}.r3 h2{margin-top:0;font-size:54px}.lead{margin-top:18px;font-size:30px}
+.keys{display:grid;grid-template-columns:repeat(6,1fr);gap:0;margin-top:22px;border:1px solid #000}.keys figure{margin:0;border-right:1px solid #000;text-align:center;padding-bottom:6px}.keys figure:last-child{border-right:0}.keys img{width:100%;display:block}.keys figcaption{font-family:var(--mono);font-size:14px}
+.land{display:flex;flex-direction:column;height:100%}.land h2{font-size:66px;max-width:1300px;margin-top:36px}
+.strip{height:200px;overflow:hidden;border-top:1px solid #000;border-bottom:1px solid #000;margin-top:auto}.strip img{width:100%;display:block;margin-top:-300px}
+.land .by{color:#000;font-size:15px}.q-a{font-family:var(--mono);font-size:18px;letter-spacing:.12em;text-transform:uppercase;margin-top:14px}
+#notes{flex:none;max-height:30vh;overflow:auto;border-top:1px solid #000;padding:12px 20px 16px;background:#fff}
+#notes[hidden]{display:none}#notes .k{font-size:11px}#notes p{font-size:19px;line-height:1.45;margin-top:6px;max-width:110ch}
+
+.bars{height:44px}.barl{display:flex;font-family:var(--mono);font-size:15px;margin-top:8px}.barl span{white-space:nowrap}
+#nt{position:absolute;inset:0;z-index:5;background:#fff;display:flex;flex-direction:column}#nt[hidden]{display:none}
+#nt .bar{justify-content:space-between}#nt iframe{flex:1;width:100%}#ntClose{height:30px;padding:0 14px;font-family:var(--mono);font-size:13px}
+</style></head><body>
+<header class="top"><nav aria-label="Sections"><button type="button" data-go="1" data-sec="Intro">Intro</button><button type="button" data-go="5" data-sec="Background">Background</button><button type="button" data-go="8" data-sec="Methods">Methods</button><button type="button" data-go="9" data-sec="Results">Results</button><button type="button" data-go="13" data-sec="Demo">Demo</button><button type="button" data-go="15" data-sec="Discussion">Discussion</button><button type="button" data-go="17" data-sec="Conclusion">Conclusion</button></nav><div class="ctl"><button type="button" id="fsBtn">Full screen</button><button type="button" id="prev" aria-label="Previous slide">←</button><span id="count" aria-live="polite">1 / 18</span><button type="button" id="next" aria-label="Next slide">→</button></div></header>
+<main id="fit"><div id="stage"><section class="slide full" id="p1" data-sec="Intro" aria-label="Who I am" hidden><div class="cover"><img src="media/cover.jpg" alt="A grid of 216 canonical ballet poses on a grey mannequin">
+<div class="plate"><div class="k">MIT 4.580 Inquiry into Computation and Design · Final presentation</div>
+<h1>Representing Ballet:<br>From Embodied Knowledge<br>to an Editable Score</h1>
+<p class="sub">Use of LLM in Building Ballet as a Computational Domain-Specific Language</p>
+<div class="stats"><div><b>100+</b>movements segmented into reusable blocks</div><div><b>1–9</b>parameters formally defined for each block</div><div><b>70+</b>shared movement poses</div></div>
+<p class="by">Sun Yangzi · SMArchS Computation · Advisor: Terry Knight</p></div></div></section><section class="slide" id="p2" data-sec="Intro" aria-label="The broad question" hidden><div class="k">The broad question</div><h2 class="xl">How do we unleash the power of LLMs in the field of design and the arts?</h2>
+<div class="three"><div><span>1</span><h3>Domain-specific languages in design and the arts</h3><p>A field has to write itself down before a model can work in it.</p></div>
+<div><span>2</span><h3>An embodied knowledge infrastructure</h3><p>The language has to carry what the body knows.</p></div>
+<div><span>3</span><h3>A platform that nourishes a generative creativity system</h3><p>Representation and creation in one continuous loop.</p></div></div></section><section class="slide" id="p3" data-sec="Intro" aria-label="From the broad idea to ballet" hidden><div class="k">From the broad idea to ballet</div><h2 class="q">“For me, ballet offers a unique opportunity to embody the sublime.”</h2>
+<div class="path"><div><div class="k">Where I started</div><h3>Design skills infrastructure</h3><p>For designers in general. Evidence-based experiments would need the workflows and frameworks of many more designers.</p></div>
+<div class="arrow" aria-hidden="true">→</div>
+<div class="on"><div class="k">Where I turned</div><h3>Ballet, a two-year project</h3><p>A domain where I hold the knowledge myself, as a dancer and a computational designer.</p></div></div>
+<p class="vision"><b>I envision</b> a future in which the knowledge carried by a movement can persist beyond the performance and remain available for new acts of creation.</p></section><section class="slide" id="p4" data-sec="Intro" aria-label="Big idea, question, claim" hidden><div class="k">Big idea · question · claim</div><div class="cols3 wwh"><div><div class="k">Who</div><p>Dancers, teachers, choreographers. Behind them, any designer whose knowledge is embodied.</p></div><div><div class="k">What</div><p>An editable score for movement, and a dynamic archive.</p></div><div><div class="k">Where</div><p>In the browser, next to the static video archive.</p></div></div>
+<div class="rq"><div class="k">Research question</div><p>Can a language model read ballet from video, and what does it need in order to write it as an editable score?</p></div>
+<h2 class="claim">The model reads.<br>The language dances.</h2></section><section class="slide" id="p5" data-sec="Background" aria-label="From drawing to movement" hidden><div class="k">Theoretical framework</div><h2>From drawing as a computational object<br>to movement as a computational object</h2>
+<div class="line"><div><b>1963</b><h3>Sketchpad</h3><p>Sutherland. A drawing you can point at, constrain, copy and change.</p></div>
+<div><b>1972</b><h3>Shape grammars</h3><p>Stiny and Gips. Shapes become rules.</p></div>
+<div><b>2015</b><h3>Making grammars</h3><p>Knight and Stiny. Rules about doing, not only seeing.</p></div>
+<div><b>2025</b><h3>“How is that?”</h3><p>Knight. The temporality of drawing.</p></div>
+<div class="on"><b>Now</b><h3>Movement grammar</h3><p>A pas as a rule over canonical poses, in time.</p></div></div>
+<p class="note">Transition, fall 2026: Terry Knight shows Claude applying a shape rule and finding the emergent square. The open question is what language we give the model.</p></section><section class="slide" id="p6" data-sec="Background" aria-label="What I build on" hidden><div class="k">Literature</div><h2>What I build on</h2><table class="lit">
+<tr><td>Sutherland 1963</td><td>The drawing as a computational object.</td></tr>
+<tr><td>Knight &amp; Stiny 2015 · Knight 2025</td><td>From shape to making, from “what” to “how”.</td></tr>
+<tr><td>Kirsh 2011</td><td>Dancers think with their bodies: embodied cognition.</td></tr>
+<tr><td>Smithwick &amp; Sass 2014</td><td>Embodied design cognition in making.</td></tr>
+<tr><td><a href="notation/index.html#labanotation" data-nt="labanotation">Laban 1928</a> · <a href="notation/index.html#benesh" data-nt="benesh">Benesh 1956</a></td><td>Movement can be written. The score is read, not run.</td></tr>
+<tr><td>Forsythe 2009</td><td>Synchronous Objects: choreographic structure made visible.</td></tr>
+<tr><td>El Raheb et al. 2016</td><td>Ontologies for dance.</td></tr>
+<tr><td>He et al. 2025</td><td>Models that generate motion: output is pixels or joint angles.</td></tr></table></section><section class="slide" id="p7" data-sec="Background" aria-label="Gap and hypothesis" hidden><div class="k">Gap · hypothesis</div><div class="cols2 gap"><div><div class="k">Gap</div><h3>Video straight to motion is formal interpolation.</h3><p>It copies the surface. It has no steps and no counts, so it cannot be edited or taught from.</p><h3>Notation knows the steps.</h3><p>It cannot run.</p></div>
+<div class="on"><div class="k">Hypothesis</div><h3>Read first, then generate.</h3><p>If the model reads the video into ballet words, and the words are expanded through movement blocks that a dancer encoded from canonical poses, the result is more accurate, and it is editable.</p></div></div></section><section class="slide" id="p8" data-sec="Methods" aria-label="Method" hidden><div class="k">Methods</div><div class="pipe"><div><span>1</span><h3>Archive video</h3><p>One allegro phrase, 20.3 s</p></div><div><span>2</span><h3>Ballet words</h3><p>The model reads</p></div><div class="on"><span>3</span><h3>Movement blocks</h3><p>The language dances</p></div><div><span>4</span><h3>Render, edit, translate</h3><p>On one avatar</p></div></div>
+<div class="cols3"><div><div class="k">What I vary</div><p>The route from video to movement: direct from the pixels, or through the language.</p></div><div><div class="k">What I measure</div><p>Step-by-step agreement with a dancer's reading. Whether the result can be edited.</p></div><div><div class="k">What stays the same</div><p>The clip, the frames, the avatar. Claude Fable 5.2, 609 stills, no sound. One checker.</p></div></div></section><section class="slide full" id="p9" data-sec="Results" aria-label="Live: can the model read?" hidden><div class="bar"><span class="k">Result 1 · live</span><b>Can the model read ballet?</b><span class="hint">Play the video. Table 1 is the model, table 2 is the dancer’s check.</span><a href="score/index.html" target="_blank" rel="noopener">open full page</a></div><iframe data-src="score/index.html" title="Model parse and human check" style="width:1600px;height:848px"></iframe></section><section class="slide" id="p10" data-sec="Results" aria-label="Result 1: the model knows the words" hidden><div class="k">Result 1</div><div class="res"><div class="big"><b>68%</b><p>9.5 of 14 steps<br>Fable 5.2, first pass</p><div class="bars" role="img" aria-label="7 right, 5 half right, 2 wrong"><i style="flex:7" class="r"></i><i style="flex:5" class="h"></i><i style="flex:2" class="w"></i></div><div class="barl"><span style="flex:7">7 right</span><span style="flex:5">5 half right</span><span style="flex:2">2 wrong</span></div></div>
+<div><h2>The model knows the words.<br>It lacks the convention.</h2><table class="err">
+<tr><td>Adds detail that is not there</td><td><i>pas de bourrée</i> became <i>pas de bourrée dessous</i></td></tr>
+<tr><td>Glues two counts into one step</td><td><i>échappé</i> open, then close</td></tr>
+<tr><td>Misses a convention</td><td>the close in <i>coupé</i></td></tr>
+<tr><td>Misreads a direction</td><td><i>dégagé devant</i> read as <i>à la seconde</i></td></tr>
+<tr><td>Does not recognise the step</td><td><i>gargouillade</i> read as <i>jeté fermé</i></td></tr></table></div></div></section><section class="slide full" id="p11" data-sec="Results" aria-label="Result 2: two routes, side by side" hidden><div class="bar"><span class="k">Result 2</span><b>Original · direct from video · through movement blocks</b><span class="hint">The middle one copies the surface. The right one is built from steps.</span></div><div class="vid"><video data-src="media/collage.mp4" controls loop playsinline muted></video></div></section><section class="slide" id="p12" data-sec="Results" aria-label="Result 3: through the language" hidden><div class="k">Result 3</div><div class="r3"><div class="v"><video data-src="media/blocks16.mp4" controls loop playsinline muted></video></div>
+<div><h2>Through the language:<br>generated, not captured.</h2><p class="lead">Sixteen counts, every step a movement block. Below: the <i>pas de bourrée</i>, built from six canonical poses chosen and checked by a dancer.</p>
+<div class="keys"><figure><img src="phrase/media/pdb_k1.png" alt="Key pose 1"><figcaption>1</figcaption></figure><figure><img src="phrase/media/pdb_k2.png" alt="Key pose 2"><figcaption>2</figcaption></figure><figure><img src="phrase/media/pdb_k3.png" alt="Key pose 3"><figcaption>3</figcaption></figure><figure><img src="phrase/media/pdb_k4.png" alt="Key pose 4"><figcaption>4</figcaption></figure><figure><img src="phrase/media/pdb_k5.png" alt="Key pose 5"><figcaption>5</figcaption></figure><figure><img src="phrase/media/pdb_k6.png" alt="Key pose 6"><figcaption>6</figcaption></figure></div>
+<p class="note">In the age of language models, domain-specific knowledge is still needed. It moves into the language.</p></div></div></section><section class="slide full" id="p13" data-sec="Demo" aria-label="Live: the phrase creator" hidden><div class="bar"><span class="k">Demo · live</span><b>The phrase creator</b><span class="hint">Click a count. Switch Linguistic and Visual. Open pas de bourrée.</span><a href="phrase/index.html" target="_blank" rel="noopener">open full page</a></div><iframe data-src="phrase/index.html" title="Phrase creator" style="width:1600px;height:848px"></iframe></section><section class="slide full" id="p14" data-sec="Demo" aria-label="The movement block" hidden><div class="bar"><span class="k">Demo · design draft</span><b>Every step is a computational object</b><span class="hint">One pas, many movement blocks. One block, four writings.</span><a href="notation/index.html#labanotation" data-nt="labanotation">Labanotation and other notation systems →</a></div><div class="shot"><img src="media/block-ui.png" alt="Movement block interface for glissade: parameters, seven canonical poses, and four writings of the same block"></div></section><section class="slide" id="p15" data-sec="Discussion" aria-label="Discussion" hidden><div class="k">Discussion</div><div class="three disc"><div><span>1</span><h3>Two stages, two kinds of work</h3><p>The model reads and translates. The language holds the precision. Neither is enough alone.</p></div>
+<div><span>2</span><h3>For designers who are not dancers</h3><p>Drawing, knotting, weaving, building. A model describes your work fluently and misses your conventions, unless the field writes its own language.</p></div>
+<div><span>3</span><h3>Not a one-off animation</h3><p>Every step is a computational object. Save it, edit it, fork it, use it again.</p></div></div></section><section class="slide" id="p16" data-sec="Discussion" aria-label="Limitations and next steps" hidden><div class="k">Limitations · next steps</div><div class="cols2 gap"><div><div class="k">Limitations</div><ul><li>One clip, one model pass, one checker. The checker is the author.</li><li>Fourteen steps is not a statistic.</li><li>Re-parsing with the glossary and the blocks has not been run.</li><li>Only some movement blocks exist. Notation output is not verified.</li></ul></div>
+<div><div class="k">Next</div><ul><li>Twenty solo allegro clips, three levels of difficulty.</li><li>Three conditions: direct, with glossary, with glossary and blocks.</li><li>Fill the missing blocks, parse again, compare.</li></ul></div></div></section><section class="slide" id="p17" data-sec="Conclusion" aria-label="Conclusion" hidden><div class="k">Conclusion</div><div class="cols2 gap"><div><div class="k">Contributions</div><ol><li>A domain-specific language for ballet, built from canonical poses.</li><li>A pipeline from archive video to an editable score.</li><li>A first measurement of how a frontier model reads ballet.</li><li>A working phrase creator.</li></ol><div class="k" style="margin-top:28px">Who can use it</div><p>Teachers who write class. Dancers outside the elite training systems. Researchers who need movement as data.</p></div>
+<div class="on"><h2>Preserving design knowledge might be as important as increasing computational power.</h2><p>The people who hold the knowledge have to build the infrastructure.</p></div></div></section><section class="slide" id="p18" data-sec="Conclusion" aria-label="Landing" hidden><div class="land"><div class="k">Representing Ballet: From Embodied Knowledge to an Editable Score</div>
+<h2>My ambition is for dancers to read, write, and create with movement as naturally as we work with music or code.</h2>
+<div class="strip"><img src="media/cover.jpg" alt=""></div>
+<p class="by">Sun Yangzi · SMArchS Computation, MIT · Advisor: Terry Knight · <a href="phrase/index.html" target="_blank" rel="noopener">Phrase creator</a> · <a href="score/index.html" target="_blank" rel="noopener">Model parse</a></p><p class="q-a">Questions and discussion</p></div></section><div id="nt" hidden><div class="bar"><span class="k">Reference</span><b>Dance notation systems 101</b><span class="hint">One sentence, eight ways to write it.</span><button type="button" id="ntClose">Close ×</button></div><iframe id="ntFrame" title="Dance notation systems 101"></iframe></div></div></main>
+<script>const N=18;
+const stage=document.getElementById('stage'), fit=document.getElementById('fit');
+let cur=1;
+function scale(){const s=Math.min(fit.clientWidth/1600,fit.clientHeight/900);stage.style.transform='translate(-50%,-50%) scale('+s+')';}
+function show(n,push){
+  n=Math.max(1,Math.min(N,n)); cur=n; if(typeof nt!=='undefined'&&nt&&!nt.hidden) ntShut();
+  document.querySelectorAll('.slide').forEach(function(el,i){
+    const on=i+1===n; el.hidden=!on;
+    el.querySelectorAll('[data-src]').forEach(function(m){ if(on&&!m.getAttribute('src')) m.setAttribute('src',m.dataset.src); });
+    el.querySelectorAll('video').forEach(function(v){ if(on){ const p=v.play(); if(p&&p.catch) p.catch(function(){}); } else { try{v.pause();}catch(e){} } });
+  });
+  const sec=document.getElementById('p'+n).dataset.sec;
+  document.querySelectorAll('.top nav button').forEach(function(b){ b.setAttribute('aria-current', b.dataset.sec===sec?'true':'false'); });
+  document.getElementById('count').textContent=n+' / '+N;
+  if(push!==false){ try{ history.replaceState(null,'','#p'+n); }catch(e){ location.hash='p'+n; } }
+}
+function fromHash(){const m=/^#p(\d+)$/.exec(location.hash); show(m?+m[1]:1,false);}
+document.getElementById('prev').onclick=function(){show(cur-1);};
+document.getElementById('next').onclick=function(){show(cur+1);};
+document.querySelectorAll('.top nav button').forEach(function(b){ b.onclick=function(){show(+b.dataset.go);}; });
+document.getElementById('fsBtn').onclick=function(){ try{ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function(){}); }catch(e){} };
+var nt=document.getElementById('nt'), ntF=document.getElementById('ntFrame');
+function ntOpen(id){ ntF.setAttribute('src','notation/index.html#'+(id||'home')); nt.hidden=false; document.getElementById('ntClose').focus(); }
+function ntShut(){ nt.hidden=true; ntF.removeAttribute('src'); }
+document.querySelectorAll('[data-nt]').forEach(function(a){ a.addEventListener('click',function(e){ e.preventDefault(); ntOpen(a.dataset.nt); }); });
+document.getElementById('ntClose').onclick=ntShut;
+document.addEventListener('keydown',function(e){
+  if(!nt.hidden){ if(e.key==='Escape') ntShut(); return; }
+  if(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){e.preventDefault();show(cur+1);}
+  else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();show(cur-1);}
+});
+window.addEventListener('resize',scale); window.addEventListener('hashchange',fromHash);
+new ResizeObserver(scale).observe(fit);
+scale(); fromHash();
+</script></body></html>
